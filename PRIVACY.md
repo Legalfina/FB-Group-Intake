@@ -1,6 +1,6 @@
 # Privacy policy: FB Group Intake
 
-Last updated: December 12, 2026 (version 1.2)
+Last updated: December 12, 2026 (version 1.3)
 
 FB Group Intake is a Chrome extension made by Legalfina. It helps the admins of a Facebook group
 save the answers people give when they ask to join. This page says exactly what it does with that information.
@@ -26,14 +26,19 @@ any other site.
 - **A Google Sheet through "Your own sheet":** straight from your browser to the script in your own sheet.
 - **A Google Sheet through "Sign in with Google":** straight from your browser to Google, with your own sign-in,
   which Chrome itself handles.
-- **Any web address:** straight from your browser to the address you typed.
+- **An email tool, CRM or Airtable** (Mailchimp, MailerLite, Brevo, Kit, ActiveCampaign, GetResponse, HubSpot,
+  HighLevel, Airtable): straight from your browser to that tool, with the API key you made in your own account.
+- **A team chat** (Slack, Discord, Google Chat, Microsoft Teams): a message straight from your browser to the
+  channel's webhook address you pasted.
+- **Any web address** (including Zapier, Make, n8n and Pabbly Connect): straight from your browser to the address you
+  typed.
 
 Legalfina never receives a person's answers through the extension.
 
 ## What is kept in your browser
 
-- Your setup: your groups, columns, destinations and rules. Web addresses and any headers (keys) you enter are stored
-  in this browser only.
+- Your setup: your groups, columns, destinations and rules. API keys, webhook addresses and any headers you enter are
+  stored in this browser only, and each is sent only to the tool it belongs to.
 - A history of the people you saved, so the History page and the duplicate check work. You can switch the history
   off (only the value the duplicate check needs is then kept), clear it, or export it, at any time.
 - If you use "Sign in with Google": Chrome keeps the sign-in, as it does for any extension using it.

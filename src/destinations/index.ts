@@ -3,12 +3,16 @@
 // (docs/adding-a-destination.md walks through it).
 import type { DestinationKind, DestinationSetup } from '../shared/types';
 import type { Destination } from './destination';
+import { chatDestination } from './chat';
 import { googleSheet } from './google-sheet';
+import { serviceDestination } from './service-destination';
 import { webAddress } from './web-address';
 
 const DESTINATIONS: { [Kind in DestinationKind]: Destination<Extract<DestinationSetup, { kind: Kind }>> } = {
   googleSheet,
-  webAddress
+  webAddress,
+  service: serviceDestination,
+  chat: chatDestination
 };
 
 /** The code that handles a setup's kind. */

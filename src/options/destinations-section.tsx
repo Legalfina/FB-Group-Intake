@@ -1,48 +1,27 @@
-// Step 2 of a group's setup: where each person is saved. One card per destination, each with its own Test button.
+// Step 2 of a group's setup: where each person is saved. One card per destination, each with its own Test button,
+// and a picker of every tool, grouped and searchable.
 import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { destinationFor } from '../destinations';
 import type { TestResult } from '../destinations/destination';
 import { samplePerson } from '../destinations/person';
-import type { DestinationSetup, GoogleSheetSetup, GroupSetup, Settings, WebAddressSetup } from '../shared/types';
+import type { DestinationSetup, GroupSetup, Settings } from '../shared/types';
+import { BrandMark } from './brand-mark';
+import { brandOf, SUGGEST_BRAND } from './brands';
+import { ChatFields } from './chat-fields';
 import { BusyButton, Pill, Switch } from './controls';
+import { OPTION_GROUPS, optionsMatching, type DestinationOption } from './destination-options';
 import { GoogleSheetFields } from './google-sheet-fields';
 import { SUGGEST_INTEGRATION_ADDRESS } from './links';
-import { changeGroup, newId } from './use-settings';
+import { ServiceFields } from './service-fields';
+import { changeGroup } from './use-settings';
 import { WebAddressFields } from './web-address-fields';
 
 /** Changes one destination of a group and saves it. */
 export type ChangeDestination<TSetup extends DestinationSetup> = (edit: (setup: TSetup) => void) => void;
 
-function newGoogleSheet(): GoogleSheetSetup {
-  return { kind: 'googleSheet', id: newId('sheet'), isOn: true, method: 'appsScript', sheetAddress: '', scriptAddress: '', tabName: '' };
-}
-
-function newWebAddress(): WebAddressSetup {
-  return { kind: 'webAddress', id: newId('web'), isOn: true, label: '', address: '', method: 'POST', format: 'json', headers: '' };
-}
-
-const KINDS: { title: string; lead: string; picture: string; make(): DestinationSetup }[] = [
-  { title: 'Google Sheet', lead: 'A new row for every person, below the rows already there.', picture: 'images/google-sheets.svg', make: newGoogleSheet },
-  { title: 'Any web address', lead: "Your CRM or email tool's webhook, Zapier, Make or your own server.", picture: 'images/web-address.svg', make: newWebAddress }
-];
-
 function titleOf(setup: DestinationSetup): string {
-  switch (setup.kind) {
-    case 'googleSheet':
-      return 'Google Sheet';
-    case 'webAddress':
-      return setup.label.trim() || 'Web address';
-  }
-}
-
-function pictureOf(setup: DestinationSetup): string {
-  switch (setup.kind) {
-    case 'googleSheet':
-      return 'images/google-sheets.svg';
-    case 'webAddress':
-      return 'images/web-address.svg';
-  }
+  return destinationFor(setup).nameOf(setup);
 }
 
 function DestinationCard(props: { group: GroupSetup; settings: Settings; setup: DestinationSetup; children: ComponentChildren }): JSX.Element {
@@ -97,7 +76,7 @@ function DestinationCard(props: { group: GroupSetup; settings: Settings; setup: 
   return (
     <article class={setup.isOn ? 'destination' : 'destination is-off'}>
       <header class="destination-head">
-        <img class="destination-picture" src={pictureOf(setup)} alt="" />
+        <BrandMark brand={brandOf(setup)} size={34} />
         <h3>{titleOf(setup)}</h3>
         {missing ? <Pill tone="plain">Not finished</Pill> : testResult?.works ? <Pill tone="good">Working</Pill> : null}
         <span class="push-right" />
@@ -123,8 +102,63 @@ function DestinationCard(props: { group: GroupSetup; settings: Settings; setup: 
   );
 }
 
+/** Every tool, grouped as people look for them, with a search. */
+function DestinationPicker({ onPick }: { onPick(option: DestinationOption): void }): JSX.Element {
+  const [search, setSearch] = useState('');
+  const found = optionsMatching(search);
+
+  return (
+    <div class="picker">
+      <input
+        class="text-box is-wide picker-search"
+        type="search"
+        placeholder="Search: Mailchimp, Slack, Airtable…"
+        aria-label="Search the tools"
+        value={search}
+        onInput={event => setSearch(event.currentTarget.value)}
+      />
+      {OPTION_GROUPS.map(groupName => {
+        const options = found.filter(option => option.group === groupName);
+        if (options.length === 0) return null;
+        return (
+          <section key={groupName} class="picker-group" aria-label={groupName}>
+            <h4>{groupName}</h4>
+            <div class="picker-grid">
+              {options.map(option => (
+                <button key={option.key} type="button" class="picker-option" onClick={() => onPick(option)}>
+                  <BrandMark brand={option.brand} size={36} />
+                  <span class="picker-words">
+                    <span class="picker-name">
+                      {option.name}
+                      {option.needsNoKey ? <span class="picker-tag">No key</span> : null}
+                    </span>
+                    <span class="hint">{option.lead}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      <a class="picker-option is-suggest" href={SUGGEST_INTEGRATION_ADDRESS} target="_blank" rel="noreferrer">
+        <BrandMark brand={SUGGEST_BRAND} size={36} />
+        <span class="picker-words">
+          <span class="picker-name">{found.length === 0 ? `No "${search.trim()}" yet: ask for it` : 'Something else?'}</span>
+          <span class="hint">Tell us which tool you want connected, or build it: this extension is open source.</span>
+        </span>
+      </a>
+    </div>
+  );
+}
+
 export function DestinationsSection({ group, settings }: { group: GroupSetup; settings: Settings }): JSX.Element {
-  const add = (make: () => DestinationSetup): void => void changeGroup(group.groupKey, stored => void stored.destinations.push(make()));
+  const hasNone = group.destinations.length === 0;
+  const [isPicking, setIsPicking] = useState(false);
+
+  const add = (option: DestinationOption): void => {
+    void changeGroup(group.groupKey, stored => void stored.destinations.push(option.make()));
+    setIsPicking(false);
+  };
 
   const changerFor =
     <TSetup extends DestinationSetup>(setup: TSetup): ChangeDestination<TSetup> =>
@@ -149,24 +183,28 @@ export function DestinationsSection({ group, settings }: { group: GroupSetup; se
         <DestinationCard key={setup.id} group={group} settings={settings} setup={setup}>
           {setup.kind === 'googleSheet' ? <GoogleSheetFields group={group} settings={settings} setup={setup} change={changerFor(setup)} /> : null}
           {setup.kind === 'webAddress' ? <WebAddressFields group={group} setup={setup} change={changerFor(setup)} /> : null}
+          {setup.kind === 'service' ? <ServiceFields group={group} setup={setup} change={changerFor(setup)} /> : null}
+          {setup.kind === 'chat' ? <ChatFields setup={setup} change={changerFor(setup)} /> : null}
         </DestinationCard>
       ))}
 
-      <h3>{group.destinations.length === 0 ? 'Choose where people are saved' : 'Add another'}</h3>
-      <div class="kind-grid">
-        {KINDS.map(kind => (
-          <button key={kind.title} type="button" class="kind-card" onClick={() => add(kind.make)}>
-            <img src={kind.picture} alt="" />
-            <span class="kind-title">{kind.title}</span>
-            <span class="hint">{kind.lead}</span>
-          </button>
-        ))}
-        <a class="kind-card is-suggest" href={SUGGEST_INTEGRATION_ADDRESS} target="_blank" rel="noreferrer">
-          <img src="images/suggest.svg" alt="" />
-          <span class="kind-title">Something else?</span>
-          <span class="hint">Tell us which tool you want connected, or build it: this extension is open source.</span>
-        </a>
-      </div>
+      {hasNone || isPicking ? (
+        <>
+          <div class="picker-head">
+            <h3>{hasNone ? 'Choose where people are saved' : 'Add a destination'}</h3>
+            {hasNone ? null : (
+              <button type="button" class="link-button" onClick={() => setIsPicking(false)}>
+                Close
+              </button>
+            )}
+          </div>
+          <DestinationPicker onPick={add} />
+        </>
+      ) : (
+        <button type="button" class="button is-quiet add-destination" onClick={() => setIsPicking(true)}>
+          + Add a destination
+        </button>
+      )}
     </div>
   );
 }

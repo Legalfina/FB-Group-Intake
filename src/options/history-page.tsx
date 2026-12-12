@@ -2,9 +2,10 @@
 // this browser only, and exportable as a CSV file.
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
+import { sendMessage } from '../shared/messages';
 import { changeSettings, clearHistory } from '../shared/storage';
 import type { HistoryEntry, Settings } from '../shared/types';
-import { Pill, Switch } from './controls';
+import { BusyButton, Pill, Switch } from './controls';
 import { historyAsCsv } from './csv';
 
 /** How many entries are drawn at first. A long history is shown in pages so the page stays quick. */
@@ -41,6 +42,32 @@ function WhereItWent({ entry }: { entry: HistoryEntry }): JSX.Element {
         );
       })}
     </>
+  );
+}
+
+/** "Send again" for someone whose save failed: to the destinations that didn't take them, nothing approved. */
+function SendAgain({ entry }: { entry: HistoryEntry }): JSX.Element | null {
+  const [problem, setProblem] = useState('');
+  const canSendAgain = !entry.wasSaved && entry.row.length > 0;
+  if (!canSendAgain) {
+    return null;
+  }
+
+  const sendAgain = async (): Promise<void> => {
+    setProblem('');
+    try {
+      const answer = await sendMessage({ type: 'resendEntry', historyId: entry.id });
+      if (answer.status === 'failed') setProblem(answer.message);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  return (
+    <div class="resend">
+      <BusyButton label="Send again" busyLabel="Sending…" onClick={sendAgain} />
+      {problem ? <span class="test-result is-bad">{problem}</span> : null}
+    </div>
   );
 }
 
@@ -125,6 +152,7 @@ export function HistoryPage({ history, settings }: { history: HistoryEntry[]; se
                     <td>{entry.groupName}</td>
                     <td>
                       <WhereItWent entry={entry} />
+                      <SendAgain entry={entry} />
                     </td>
                     <td>{entry.wasApproved ? <Pill tone="good">Approved</Pill> : <Pill tone="plain">Not approved</Pill>}</td>
                   </tr>

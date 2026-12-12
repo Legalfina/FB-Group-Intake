@@ -1,7 +1,7 @@
 // The promise the whole tool rests on: a person is approved only after EVERY destination took them, and nobody is
 // saved twice.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { savePerson } from '../../src/background/save-person';
+import { resendHistoryEntry, savePerson } from '../../src/background/save-person';
 import { withColumnsForNewQuestions } from '../../src/shared/columns';
 import { loadHistory, newGroupSetup, saveSettings, defaultSettings } from '../../src/shared/storage';
 import type { DestinationSetup, GroupSetup, MemberRequest } from '../../src/shared/types';
@@ -180,3 +180,49 @@ describe('saving a person', () => {
     expect(called).toEqual([]);
   });
 });
+
+describe('Send again (a failed save, retried from History)', () => {
+  it("retries only the destinations that didn't take the person, and marks them saved once all have", async () => {
+    await storeGroup();
+    // The web address takes them; the sheet refuses.
+    answerDestinations({ hook: [200, {}], script: [500, { ok: false, error: 'Sheet is full' }] });
+    await savePerson('1', request('jordan@example.com'), allowed);
+    const [failedEntry] = await loadHistory();
+    expect(failedEntry).toMatchObject({ wasSaved: false });
+
+    const called = answerDestinations({ hook: [200, {}], script: [200, { ok: true, status: 'added' }] });
+    const answer = await resendHistoryEntry(failedEntry!.id, allowed);
+
+    expect(answer).toEqual({ status: 'saved' });
+    // The web address already had them: only the sheet was tried again.
+    expect(called).toEqual(['script']);
+    const [entry] = await loadHistory();
+    expect(entry).toMatchObject({ wasSaved: true, wasApproved: false });
+    expect(entry!.results).toHaveLength(2);
+  });
+
+  it('reports a refusal again, and keeps the entry marked not saved', async () => {
+    await storeGroup();
+    answerDestinations({ hook: [500, {}], script: [200, { ok: true, status: 'added' }] });
+    await savePerson('1', request('jordan@example.com'), allowed);
+    const [entry] = await loadHistory();
+
+    answerDestinations({ hook: [503, { error: 'Down for maintenance' }], script: [200, { ok: true, status: 'added' }] });
+    const answer = await resendHistoryEntry(entry!.id, allowed);
+
+    expect(answer).toMatchObject({ status: 'failed', message: expect.stringContaining('Down for maintenance') });
+    expect((await loadHistory())[0]).toMatchObject({ wasSaved: false });
+  });
+
+  it("can't send someone whose details weren't kept", async () => {
+    await storeGroup();
+    const stored = (await chrome.storage.local.get('settings'))['settings'] as { keepsHistory: boolean };
+    await chrome.storage.local.set({ settings: { ...stored, keepsHistory: false } });
+    answerDestinations({ hook: [500, {}], script: [500, {}] });
+    await savePerson('1', request('jordan@example.com'), allowed);
+
+    const answer = await resendHistoryEntry((await loadHistory())[0]!.id, allowed);
+    expect(answer).toMatchObject({ status: 'failed', message: expect.stringContaining("weren't kept") });
+  });
+});
+

@@ -20,7 +20,16 @@ export interface MarkApprovedMessage {
   historyId: string;
 }
 
-export type Message = SavePersonMessage | OpenOptionsMessage | MarkApprovedMessage;
+/** History's "Send again": saves a person whose save failed to the destinations that didn't take them. */
+export interface ResendEntryMessage {
+  type: 'resendEntry';
+  historyId: string;
+}
+
+/** What "Send again" came to: saved everywhere now, or the first refusal again. */
+export type ResendAnswer = { status: 'saved' } | { status: 'failed'; message: string };
+
+export type Message = SavePersonMessage | OpenOptionsMessage | MarkApprovedMessage | ResendEntryMessage;
 
 /** What became of one person. */
 export type SavePersonAnswer =
@@ -34,6 +43,7 @@ export type SavePersonAnswer =
   | { status: 'failed'; message: string; results: DestinationResult[] };
 
 export function sendMessage(message: SavePersonMessage): Promise<SavePersonAnswer>;
+export function sendMessage(message: ResendEntryMessage): Promise<ResendAnswer>;
 export function sendMessage(message: OpenOptionsMessage | MarkApprovedMessage): Promise<void>;
 export function sendMessage(message: Message): Promise<unknown> {
   return chrome.runtime.sendMessage(message);

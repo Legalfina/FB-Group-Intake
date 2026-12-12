@@ -48,7 +48,7 @@ export async function loadSettings(): Promise<Settings> {
 export function inTodaysShape(settings: Settings): Settings {
   // Versions 1.0 and 1.1 kept the address of a sign-in helper; nothing uses one now.
   delete (settings as Settings & { helperSiteAddress?: string }).helperSiteAddress;
-  const knownKinds = ['googleSheet', 'webAddress'];
+  const knownKinds = ['googleSheet', 'webAddress', 'service', 'chat'];
   const knownSheetMethods = ['appsScript', 'signIn'];
   for (const group of settings.groups) {
     group.destinations = group.destinations

@@ -1,7 +1,7 @@
 // The background worker: answers the page script's requests. It holds no state of its own (the browser may stop
 // and restart it at any time); everything it needs is read from storage per request.
 import type { Message } from '../shared/messages';
-import { markApproved, savePerson } from './save-person';
+import { markApproved, resendHistoryEntry, savePerson } from './save-person';
 
 chrome.runtime.onMessage.addListener((message: Message, _sender, sendAnswer) => {
   answer(message).then(sendAnswer);
@@ -28,6 +28,8 @@ async function answer(message: Message): Promise<unknown> {
       return oneAtATime(() => savePerson(message.groupKey, message.request));
     case 'markApproved':
       return oneAtATime(() => markApproved(message.historyId));
+    case 'resendEntry':
+      return oneAtATime(() => resendHistoryEntry(message.historyId));
     case 'openOptions':
       return openOptions(message.groupKey);
   }

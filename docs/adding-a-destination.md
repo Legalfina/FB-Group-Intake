@@ -7,7 +7,23 @@ Before you start: many tools already work through **Any web address** (a webhook
 destination is worth writing when the tool needs more than one request, a sign-in, or a real "is this person
 already there?" answer.
 
-## The five steps
+## A tool with an API key (the quick way)
+
+Most email tools and CRMs are a single file. Copy `src/destinations/services/hubspot.ts` (the shortest) into a new
+file and fill in its `Service`:
+
+- `credentialFields`, `keyHelp` (where the owner makes the key, step by step) and `credentialProblem`;
+- `listTargets` (its lists, audiences or forms; `[]` when it has none) and `listFields` (what values can go where);
+- `addPerson`: look the person up first, and if the tool has them, **change nothing** about them (at most add them to
+  the chosen list) and answer `alreadyThere`; otherwise create them and answer `added`. Throw `ServiceProblem` for
+  anything the owner should see; `refusal()` turns the tool's error answer into words.
+
+Then add its id to `ServiceId` (`src/shared/types.ts`), to `SERVICES` (`src/destinations/services/index.ts`), its
+tile to `SERVICE_BRANDS` (`src/options/brands.ts`) and its one-line description to `SERVICE_LEADS`
+(`src/options/destination-options.ts`). The settings card, the picker, Test and History come for free. Add its cases
+to `test/services/services.test.ts`: a new person, someone already there (no write may change them), a refusal.
+
+## Anything else: the five steps
 
 1. **Describe its setup** in `src/shared/types.ts`: add an interface with `kind`, `id`, `isOn` and whatever the
    owner must enter (an API key, a list id), and add it to the `DestinationSetup` union.

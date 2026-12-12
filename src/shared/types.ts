@@ -3,7 +3,7 @@
 //   member request  one person asking to join a Facebook group, as read from the page
 //   column          one named value we save for a person ("Email", "Case type")
 //   row             a person's values for every column, in order: what a destination receives
-//   destination     somewhere a row is saved (a Google Sheet, a web address)
+//   destination     somewhere a row is saved (a Google Sheet, an email tool, a chat, a web address)
 //   group setup     everything the owner chose for one Facebook group
 
 /** One question the group asks people who want to join, with what this person answered. */
@@ -93,10 +93,15 @@ export interface GoogleSheetSetup {
 export type WebAddressFormat = 'json' | 'form' | 'addressOnly';
 
 /** Any web address: a form handler, a CRM or email tool's webhook, Zapier, Make, your own server. */
+/** Automation tools whose "catch a webhook" step a web address destination is set up for, with their own steps. */
+export type WebAddressPreset = 'zapier' | 'make' | 'n8n' | 'pabbly' | 'other';
+
 export interface WebAddressSetup {
   kind: 'webAddress';
   id: string;
   isOn: boolean;
+  /** Which tool the address comes from, for the setup steps shown. Missing on setups made before 1.3 = 'other'. */
+  preset?: WebAddressPreset;
   /** Shown in lists and messages ("Zapier", "Our CRM"). */
   label: string;
   /** May hold {{Column name}} placeholders, each replaced by that column's value (URL-encoded). */
@@ -108,7 +113,48 @@ export interface WebAddressSetup {
   headers: string;
 }
 
-export type DestinationSetup = GoogleSheetSetup | WebAddressSetup;
+/** The email marketing tools, CRMs and databases reached with the owner's own API key (src/destinations/services/). */
+export type ServiceId = 'mailchimp' | 'mailerlite' | 'brevo' | 'kit' | 'activecampaign' | 'getresponse' | 'hubspot' | 'highlevel' | 'airtable';
+
+/**
+ * A tool reached with the owner's own API key. Nothing here is ours: the key is made in the owner's account, kept
+ * in this browser only, and sent only to that tool.
+ */
+export interface ServiceSetup {
+  kind: 'service';
+  id: string;
+  isOn: boolean;
+  service: ServiceId;
+  /** What the tool asks for to connect, by the tool's own field keys (apiKey, accountUrl, locationId…). */
+  credentials: Record<string, string>;
+  /** The audience, list, group, form or table people are added to. '' = none, where the tool allows that. */
+  targetId: string;
+  targetName: string;
+  /**
+   * Which of the tool's fields each value goes to: our column id (or '@firstName' / '@lastName', the two halves of
+   * the person's name) → the tool's field id. A value with no entry is not sent.
+   */
+  fieldMap: Record<string, string>;
+  /** Tags given to every new person, comma-separated, for tools that have tags. */
+  tags: string;
+  /** Mailchimp: ask each person to confirm by email first (double opt-in). */
+  doubleOptIn: boolean;
+}
+
+export type ChatPlatform = 'slack' | 'discord' | 'googleChat' | 'teams';
+
+/** A message in a team chat for every person saved. Reached with an incoming webhook address: no key. */
+export interface ChatSetup {
+  kind: 'chat';
+  id: string;
+  isOn: boolean;
+  platform: ChatPlatform;
+  webhookUrl: string;
+  /** Put the person's answers in the message, not just their name and email. */
+  includesAnswers: boolean;
+}
+
+export type DestinationSetup = GoogleSheetSetup | WebAddressSetup | ServiceSetup | ChatSetup;
 export type DestinationKind = DestinationSetup['kind'];
 
 // ---- Rules --------------------------------------------------------------------------------------------------------

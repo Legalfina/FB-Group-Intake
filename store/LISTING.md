@@ -8,7 +8,7 @@ Everything to paste into the Chrome Web Store developer dashboard. The zip to up
 
 **Summary** (132 characters at most):
 
-> Save the answers people give when they ask to join your Facebook group to Google Sheets or any web address, then approve them. Free.
+> Save Facebook group join answers to Google Sheets, Mailchimp, HubSpot, Slack and more, then approve. Free and open source.
 
 **Category:** Workflow & Planning (under Productivity)
 
@@ -22,9 +22,12 @@ When people ask to join your Facebook group, they answer your membership questio
 Made for group admins and moderators who are tired of copying answers into a spreadsheet by hand.
 
 WHERE THE ANSWERS GO
-• Google Sheets: one row per person, added below the rows already there
-• Any web address: your CRM or email tool's webhook, Zapier, Make, n8n or your own server
-• Or both
+• Spreadsheets: Google Sheets, Airtable
+• Email marketing: Mailchimp, MailerLite, Brevo, Kit, ActiveCampaign, GetResponse
+• CRMs: HubSpot, HighLevel
+• Automation: Zapier, Make, n8n, Pabbly Connect, or any web address
+• Team chat: a message in Slack, Discord, Google Chat or Microsoft Teams
+• Or several at once. API keys are your own, kept in your browser.
 
 HOW IT WORKS
 1. Open your group's Member requests page. Your questions show up in the settings by themselves.
@@ -34,7 +37,8 @@ HOW IT WORKS
 WHAT IT PROMISES
 • Saved first, approved second. A person is approved only if every destination took them. If one fails, approving stops and the page says why.
 • No duplicates. Pick the column that tells people apart (usually the email address) and nobody is saved twice.
-• Never overwrites. Rows already in your sheet, and your own headings, are left exactly as they are.
+• Never overwrites. Rows already in your sheet stay as they are, and someone your email tool or CRM already has is never changed.
+• Send again: a failed save can be retried from History, to just the destinations that didn't take the person.
 • Approve by itself, on conditions you set, such as "Email is filled in". Optional.
 • A practice run that saves without approving, so you can try your setup on real requests.
 

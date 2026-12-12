@@ -6,11 +6,18 @@ A free, open source Chrome extension by [Legalfina](https://www.legalfina.com).
 
 When people ask to join your Facebook group, they answer your membership questions: their email address, what
 they need, where they live. Copying those answers out by hand, one request at a time, does not last.
-This extension saves them first, then approves the person:
+This extension saves them first, then approves the person, to any of these (or several at once):
 
-- to a **Google Sheet**: one row per person, added below the rows already there,
-- to **any web address**: your CRM or email tool's webhook, Zapier, Make, n8n, your own server,
-- or to both.
+| | Where | What it needs | Someone already there |
+| --- | --- | --- | --- |
+| Spreadsheets | **Google Sheets**, **Airtable** | Nothing (a small script in your sheet) / your own token | Not added again; rows never overwritten |
+| Email marketing | **Mailchimp**, **MailerLite**, **Brevo**, **Kit**, **ActiveCampaign**, **GetResponse** | Your own API key | Never changed; at most added to the list you chose |
+| CRMs | **HubSpot**, **HighLevel** | Your own token | Never changed; HighLevel adds your tags |
+| Automation | **Zapier**, **Make**, **n8n**, **Pabbly Connect**, **any web address** | Nothing (the webhook address) | Up to the receiving side |
+| Team chat | **Slack**, **Discord**, **Google Chat**, **Microsoft Teams** | Nothing (the channel's webhook) | A message per person saved |
+
+API keys are made in your own account, kept in your browser only, and sent only to that tool. Nothing of ours is
+needed: no Legalfina account, no key from us.
 
 A person is approved **only if every destination took them**. If anything fails, approving stops and the page says
 why. Nobody is saved twice: you choose the column that tells people apart (the email address, unless you say
@@ -28,15 +35,18 @@ It is not affiliated with or endorsed by Meta. Facebook is a trademark of Meta P
 4. Back on Facebook, press **Save & approve** on one person or **Save & approve all** in the banner at the bottom.
 
 Optional: **Approve by itself** (with conditions such as "Email is filled in"), **Decline by itself**, and a
-**practice run** that saves without approving so you can try a setup on real requests.
+**practice run** that saves without approving so you can try a setup on real requests. If a save fails, the History
+page has **Send again**, which retries only the destinations that didn't take the person.
 
-## What it promises about your sheet
+## What it promises about your data
 
-- A person is always a **new row** below the last one. No row already in the sheet is ever written over.
-- Your own headings, column order, formulas and formatting stay as they are. A heading the sheet lacks is added
-  after your last one.
-- Nobody whose email (or the column you chose) is already in the sheet is added again.
-- Text people typed is saved as text: an answer starting with `=` is never run as a formula.
+- **Nothing is overwritten.** In a sheet, a person is always a new row below the last one, and your own headings,
+  column order, formulas and formatting stay as they are (a heading the sheet lacks is added after your last one).
+  In an email tool or CRM, someone it already has is never changed: at most they are added to the list, group, form
+  or tags you chose. Nobody who unsubscribed is signed up again.
+- **Nobody is added twice.** The extension remembers who it saved, and every destination that can check is checked
+  too, by email (or the column you chose).
+- **Text people typed stays text.** An answer starting with `=` is never run as a formula.
 
 Google Sheets can be reached two ways, compared in [docs/google-sheets.md](docs/google-sheets.md): "Your own
 sheet" (a small script, any sheet, any browser) and "Sign in with Google" (one click, a new sheet, Google Chrome only).

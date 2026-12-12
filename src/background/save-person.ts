@@ -5,7 +5,7 @@ import { destinationFor } from '../destinations';
 import type { PersonToSave } from '../destinations/destination';
 import { personToSave } from '../destinations/person';
 import { columnValue, type SavingContext } from '../shared/columns';
-import type { SavePersonAnswer } from '../shared/messages';
+import type { ResendAnswer, SavePersonAnswer } from '../shared/messages';
 import { findGroup, loadHistory, loadSettings, writeHistoryEntry } from '../shared/storage';
 import type { DestinationResult, DestinationSetup, GroupSetup, HistoryEntry, MemberRequest, Settings } from '../shared/types';
 
@@ -148,4 +148,56 @@ export async function markApproved(historyId: string): Promise<void> {
   if (entry) {
     await writeHistoryEntry({ ...entry, wasApproved: true });
   }
+}
+
+/**
+ * History's "Send again" (what Groupboss calls re-syncing a failed lead): saves the person a history entry holds to
+ * every destination that is on now and didn't take them before, top to bottom, stopping at the first refusal.
+ * Never approves anyone: the person may be approved already, or still waiting on Facebook.
+ */
+export async function resendHistoryEntry(historyId: string, hasAccess: HasAccess = browserHasAccess): Promise<ResendAnswer> {
+  const [settings, history] = await Promise.all([loadSettings(), loadHistory()]);
+  const entry = history.find(candidate => candidate.id === historyId);
+  if (!entry) {
+    return { status: 'failed', message: 'That entry is no longer in the history.' };
+  }
+  if (entry.row.length === 0) {
+    return { status: 'failed', message: "This person's details weren't kept (history was switched off), so they can't be sent again." };
+  }
+  const group = findGroup(settings, entry.groupKey);
+  if (!group) {
+    return { status: 'failed', message: 'The group of this entry is no longer set up.' };
+  }
+
+  const tookThem = new Set(entry.results.filter(result => result.outcome.status !== 'failed').map(result => result.destinationId));
+  const stillToDo = group.destinations.filter(destination => destination.isOn && !tookThem.has(destination.id));
+  const results = await saveToEach(stillToDo, personFromEntry(entry, group), settings, hasAccess);
+
+  // The new results replace the old ones of the same destinations; the rest stay as they were.
+  const retried = new Set(results.map(result => result.destinationId));
+  const mergedResults = [...entry.results.filter(result => !retried.has(result.destinationId)), ...results];
+  const destinationsOn = group.destinations.filter(destination => destination.isOn);
+  const isSavedEverywhere = destinationsOn.every(destination =>
+    mergedResults.some(result => result.destinationId === destination.id && result.outcome.status !== 'failed')
+  );
+  await writeHistoryEntry({ ...entry, results: mergedResults, wasSaved: isSavedEverywhere });
+
+  const failure = results.find(result => result.outcome.status === 'failed');
+  if (failure && failure.outcome.status === 'failed') {
+    return { status: 'failed', message: `${failure.destinationName}: ${failure.outcome.message}` };
+  }
+  return { status: 'saved' };
+}
+
+/** The person again, from the values the history kept (their email and name are among them). */
+function personFromEntry(entry: HistoryEntry, group: GroupSetup): PersonToSave {
+  const valueOfKind = (kind: string): string => entry.row.find(value => value.sourceKind === kind)?.value ?? '';
+  const duplicateCheckColumn = group.columns.find(column => column.id === group.duplicateCheckColumnId);
+  return {
+    row: entry.row,
+    email: valueOfKind('email') || entry.duplicateCheckValue,
+    name: valueOfKind('name') || entry.personName,
+    groupName: entry.groupName,
+    duplicateCheckColumnName: duplicateCheckColumn?.name ?? null
+  };
 }

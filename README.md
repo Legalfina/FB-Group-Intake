@@ -20,7 +20,7 @@ It is not affiliated with or endorsed by Meta. Facebook is a trademark of Meta P
 ## Using it
 
 1. Install it from the Chrome Web Store (link on the [tool's page](https://www.legalfina.com/en/tools/facebook-group-intake)),
-   or load it yourself (see "Run it from source" below).
+   or load it yourself (see "Install it without the store" below).
 2. Open your group's **Member requests** page on Facebook. The group shows up in the extension's settings with its
    questions already listed.
 3. In the settings, choose what to save and where, and press **Test** on each destination.
@@ -30,6 +30,18 @@ Optional: **Approve by itself** (with conditions such as "Email is filled in"), 
 **practice run** that saves without approving so you can try a setup on real requests.
 
 Google Sheets can be connected three ways, compared in [docs/google-sheets.md](docs/google-sheets.md).
+
+## Install it without the store
+
+It takes about two minutes and no coding.
+
+1. Download the newest `facebook-group-intake-tool-….zip` from the
+   [Releases page](https://github.com/Legalfina/FB-Group-Intake/releases/latest) and unzip it.
+2. In Chrome (or Edge, or Brave) open `chrome://extensions` and switch on **Developer mode** (top right).
+3. Press **Load unpacked** and pick the unzipped folder.
+
+Keep that folder where it is: the browser loads the extension from it. To update, download the new zip, replace the
+folder's files and press the reload arrow on the extension's card.
 
 ## Privacy
 

@@ -1,0 +1,86 @@
+# Facebook Group Intake Tool
+
+A free, open source Chrome extension by [Legalfina](https://www.legalfina.com/en/tools/facebook-group-intake).
+
+When people ask to join your Facebook group, they answer your membership questions: their email address, what
+they need, where they live. Copying those answers out by hand, one request at a time, does not last.
+This extension saves them first, then approves the person:
+
+- to a **Google Sheet** (one row per person),
+- to a **Legalfina Email Marketing list**,
+- to **any web address** (your CRM, Zapier, Make, n8n, your own server),
+- or to all of them at once.
+
+A person is approved **only if every destination took them**. If anything fails, approving stops and the page says
+why. Nobody is saved twice: you choose the column that tells people apart (the email address, unless you say
+otherwise).
+
+It is not affiliated with or endorsed by Meta. Facebook is a trademark of Meta Platforms, Inc.
+
+## Using it
+
+1. Install it from the Chrome Web Store (link on the [tool's page](https://www.legalfina.com/en/tools/facebook-group-intake)),
+   or load it yourself (see "Run it from source" below).
+2. Open your group's **Member requests** page on Facebook. The group shows up in the extension's settings with its
+   questions already listed.
+3. In the settings, choose what to save and where, and press **Test** on each destination.
+4. Back on Facebook, press **Save & approve** on one person or **Save & approve all** in the banner at the bottom.
+
+Optional: **Approve by itself** (with conditions such as "Email is filled in"), **Decline by itself**, and a
+**practice run** that saves without approving so you can try a setup on real requests.
+
+Google Sheets can be connected three ways, compared in [docs/google-sheets.md](docs/google-sheets.md).
+
+## Privacy
+
+Your setup and the history of saved people stay in your browser. Answers go only to the destinations you set up.
+There are no ads, analytics or tracking. The full policy: [PRIVACY.md](PRIVACY.md).
+
+## Run it from source
+
+You need Node 20 or newer.
+
+```sh
+npm install
+npm run build        # writes dist/
+```
+
+Then open `chrome://extensions`, switch on **Developer mode**, press **Load unpacked** and pick the `dist` folder.
+
+```sh
+npm run watch        # rebuild on every change (reload the extension to see it)
+npm test             # unit tests
+npm run check        # types + tests + build, what a pull request must pass
+npm run zip          # the zip the Chrome Web Store takes
+```
+
+## How it is built
+
+| Folder | What lives there |
+| --- | --- |
+| `src/facebook/` | Reading Facebook's page: finding request cards, their answers and their buttons. No class names, no styles: see [docs/reading-facebook.md](docs/reading-facebook.md). |
+| `src/destinations/` | One file per destination. Adding one is a small, self-contained job: [docs/adding-a-destination.md](docs/adding-a-destination.md). |
+| `src/background/` | The background worker. Saves a person to every destination and stops at the first failure. |
+| `src/content/` | The script on Facebook: the banner, each card's button, the approving. |
+| `src/options/`, `src/popup/` | The settings page and the toolbar popup. |
+| `src/shared/` | The words everything shares (`types.ts`), columns, rules, storage. |
+| `google-apps-script/` | The script for the "Your own script" way of reaching a Google Sheet. |
+| `test/` | Tests, and made-up copies of Facebook's markup (`test/fixtures`). |
+
+No secret of any kind lives in this repository, and none is needed to build or run it.
+
+## Facebook changed its page and it stopped working
+
+That is the one thing this project expects to happen. Please [open an issue](https://github.com/Legalfina/FB-Group-Intake/issues/new/choose)
+saying what you see. If you can code, [docs/reading-facebook.md](docs/reading-facebook.md) shows where to look and
+how to add the new layout to the tests **without committing anyone's real name or email address**.
+
+## Want another integration?
+
+[Suggest it](https://www.legalfina.com/en/tools/facebook-group-intake#suggest), or build it:
+[docs/adding-a-destination.md](docs/adding-a-destination.md). Pull requests are welcome, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). The Legalfina name and logo are Legalfina's trademarks.

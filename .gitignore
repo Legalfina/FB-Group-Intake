@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.zip
+
+# A packed extension's private key must never be committed.
+*.pem
+*.crx
+
+# Local settings and secrets of any kind stay out of the repository.
+.env
+.env.*
+.DS_Store

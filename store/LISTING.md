@@ -1,0 +1,107 @@
+# Chrome Web Store listing
+
+Everything to paste into the Chrome Web Store developer dashboard. The zip to upload is made by `npm run zip`.
+
+## Store listing
+
+**Name** (from the manifest): Facebook Group Intake Tool
+
+**Summary** (132 characters at most):
+
+> Save the answers people give when they ask to join your Facebook group to Google Sheets or an email list, then approve them. Free.
+
+**Category:** Workflow & Planning (under Productivity)
+
+**Language:** English
+
+**Description:**
+
+```
+When people ask to join your Facebook group, they answer your membership questions: their email address, what they need, where they live. The Facebook Group Intake Tool saves those answers for you, then approves the person.
+
+Made for group admins and moderators who are tired of copying answers into a spreadsheet by hand.
+
+WHERE THE ANSWERS GO
+• Google Sheets: one row per person, under your own column names
+• A Legalfina Email Marketing list
+• Any web address: your CRM's webhook, Zapier, Make, n8n or your own server
+• Or all of them at once
+
+HOW IT WORKS
+1. Open your group's Member requests page. Your questions show up in the settings by themselves.
+2. Choose what to save and where, and press Test.
+3. Press "Save & approve" on one person, or "Save & approve all".
+
+WHAT IT PROMISES
+• Saved first, approved second. A person is approved only if every destination took them. If one fails, approving stops and the page says why.
+• No duplicates. Pick the column that tells people apart (usually the email address) and nobody is saved twice.
+• Approve by itself, on conditions you set, such as "Email is filled in". Optional.
+• A practice run that saves without approving, so you can try your setup on real requests.
+
+PRIVATE BY DESIGN
+• Your setup and history stay in your browser. No account.
+• Answers go only to the places you chose.
+• No ads, no analytics, no tracking.
+
+FREE AND OPEN SOURCE
+There is no paid plan. The code is public under the MIT license, so anyone can check what it does or add an integration:
+https://github.com/Legalfina/FB-Group-Intake
+
+Made by Legalfina. Not affiliated with or endorsed by Meta. Facebook is a trademark of Meta Platforms, Inc.
+```
+
+**Images** (in this folder):
+
+| Store field | File |
+| --- | --- |
+| Store icon, 128x128 | `../src/icons/icon-128.png` |
+| Screenshots, 1280x800 | `screenshots/1-what-to-save.png` … `5-history.png` |
+| Small promo tile, 440x280 | `promo-small-440x280.png` |
+| Marquee promo tile, 1400x560 | `promo-marquee-1400x560.png` |
+
+The screenshots show made-up people only.
+
+**Official URL / Homepage URL:** https://www.legalfina.com/en/tools/facebook-group-intake
+
+**Support URL:** https://github.com/Legalfina/FB-Group-Intake/issues
+
+## Privacy practices tab
+
+**Single purpose:**
+
+> Saves the answers people give when they ask to join a Facebook group the user administers, to destinations the user sets up, and approves those people.
+
+**Permission justifications:**
+
+| Permission | Justification |
+| --- | --- |
+| Host permission `https://*.facebook.com/*` | The extension reads member requests on the user's group's Member requests page and presses Approve there. It acts on that page only. |
+| `storage` | Keeps the user's setup (groups, columns, destinations, rules) and the history of saved people in the browser. |
+| `identity` | Only for the optional "Sign in with Google", which lets the extension write to a Google Sheet it made in the user's Drive. |
+| Optional host permissions `https://*/*` | Nothing is granted at install. When the user adds a destination (their Google Apps Script, their CRM's webhook, their Legalfina site), the extension asks for that one site, at that moment, so it can send the row there. |
+
+**Remote code:** No. All code is in the package. Nothing is minified.
+
+**Data usage** (tick these, and nothing else):
+
+- Personally identifiable information: yes (names and email addresses of people asking to join the user's group, read from the page and sent to the user's own destinations)
+- Website content: yes (the member requests the user sees)
+
+Certify all three statements: the data is not sold, is not used for purposes unrelated to the single purpose, and is not used for creditworthiness or lending.
+
+**Privacy policy URL:** https://github.com/Legalfina/FB-Group-Intake/blob/main/PRIVACY.md
+
+## After the first upload
+
+1. The store gives the extension its id (32 letters, in the listing's address). Put it in Legalfina's
+   `GroupIntake:ExtensionIds` setting (GitHub variable `GROUP_INTAKE_JSON`), or "Sign in with Google" refuses it.
+2. Put the listing's address in `CHROME_WEB_STORE_URL` in Legalfina's
+   `AngularApp/app/modules/tools/facebook-group-intake/group-intake-page.ts`: the tool page's button then reads
+   "Add to Chrome".
+
+## A note on the name and icon
+
+The name starts with "Facebook" and the icon carries Facebook's blue "f". The store's reviewers, and Meta's brand
+rules, sometimes object to both. If a review comes back asking for a change, the usual accepted form is
+"Group Intake Tool for Facebook" with an icon without the "f": the name is in `src/manifest.json` and a handful of
+page titles, the badge is the blue circle and white path in `src/images/mark.svg`.

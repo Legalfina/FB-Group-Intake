@@ -1,0 +1,152 @@
+// The promise the whole tool rests on: a person is approved only after EVERY destination took them, and nobody is
+// saved twice.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { savePerson } from '../../src/background/save-person';
+import { withColumnsForNewQuestions } from '../../src/shared/columns';
+import { loadHistory, newGroupSetup, saveSettings, defaultSettings } from '../../src/shared/storage';
+import type { DestinationSetup, GroupSetup, MemberRequest } from '../../src/shared/types';
+import { installFakeChrome } from '../support/fake-chrome';
+
+const Q_EMAIL = 'What is your email address?';
+
+const sheet: DestinationSetup = {
+  kind: 'googleSheet', id: 'sheet-1', isOn: true, method: 'appsScript', sheetAddress: '', tabName: '',
+  scriptAddress: 'https://script.google.com/macros/s/AKfycbx123/exec'
+};
+const list: DestinationSetup = { kind: 'legalfinaList', id: 'list-1', isOn: true, siteAddress: 'https://www.legalfina.com', connectionKey: 'key-123' };
+
+function request(email: string): MemberRequest {
+  return {
+    name: 'Jordan Sample', userId: '100000000000001', profileUrl: 'https://www.facebook.com/groups/1/user/100000000000001/',
+    answers: email ? [{ question: Q_EMAIL, answer: email }] : [], details: [], requestedAgo: 'a day ago'
+  };
+}
+
+async function storeGroup(change: (group: GroupSetup) => void = () => undefined): Promise<void> {
+  const group = newGroupSetup('1', 'Sample Group');
+  group.columns = withColumnsForNewQuestions(group.columns, [Q_EMAIL]);
+  group.destinations = [list, sheet];
+  change(group);
+  await saveSettings({ ...defaultSettings(), groups: [group] });
+}
+
+/** Answers each destination's request by its address, and records the order they were called in. */
+function answerDestinations(answers: { legalfina: [number, unknown]; script: [number, unknown] }): string[] {
+  const called: string[] = [];
+  vi.stubGlobal('fetch', async (address: string) => {
+    const isLegalfina = address.includes('legalfina.com');
+    called.push(isLegalfina ? 'legalfina' : 'script');
+    const [status, body] = isLegalfina ? answers.legalfina : answers.script;
+    return new Response(JSON.stringify(body), { status });
+  });
+  return called;
+}
+
+const allowed = async (): Promise<boolean> => true;
+
+beforeEach(() => {
+  installFakeChrome();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('saving a person', () => {
+  it('saves to every destination, in order, and remembers it', async () => {
+    await storeGroup();
+    const called = answerDestinations({ legalfina: [200, { status: 'added' }], script: [200, { ok: true, status: 'added' }] });
+
+    const answer = await savePerson('1', request('jordan@example.com'), allowed);
+
+    expect(answer.status).toBe('saved');
+    expect(called).toEqual(['legalfina', 'script']);
+    const history = await loadHistory();
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ wasSaved: true, wasApproved: false, duplicateCheckValue: 'jordan@example.com', personName: 'Jordan Sample' });
+  });
+
+  it('stops at the first destination that fails and reports it', async () => {
+    await storeGroup();
+    const called = answerDestinations({ legalfina: [500, { error: 'The list is closed.' }], script: [200, { ok: true, status: 'added' }] });
+
+    const answer = await savePerson('1', request('jordan@example.com'), allowed);
+
+    expect(answer).toMatchObject({ status: 'failed', message: 'Legalfina email list: The list is closed.' });
+    // The sheet, which comes after the failed list, was never tried.
+    expect(called).toEqual(['legalfina']);
+    expect((await loadHistory())[0]).toMatchObject({ wasSaved: false });
+  });
+
+  it('fails when a later destination fails, even though an earlier one took the person', async () => {
+    await storeGroup();
+    answerDestinations({ legalfina: [200, { status: 'added' }], script: [200, { ok: false, error: 'No tab called "Leads".' }] });
+
+    const answer = await savePerson('1', request('jordan@example.com'), allowed);
+    expect(answer).toMatchObject({ status: 'failed', message: 'Google Sheet: No tab called "Leads".' });
+  });
+
+  it('does not send a person again once every destination has them', async () => {
+    await storeGroup();
+    const called = answerDestinations({ legalfina: [200, { status: 'added' }], script: [200, { ok: true, status: 'added' }] });
+
+    await savePerson('1', request('jordan@example.com'), allowed);
+    // The same address with other capitals is the same person.
+    const second = await savePerson('1', request('Jordan@Example.com'), allowed);
+
+    expect(second.status).toBe('savedBefore');
+    expect(called).toEqual(['legalfina', 'script']);
+  });
+
+  it('sends a person again after a failed save, so a retry can finish the job', async () => {
+    await storeGroup();
+    answerDestinations({ legalfina: [200, { status: 'added' }], script: [500, {}] });
+    await savePerson('1', request('jordan@example.com'), allowed);
+
+    const called = answerDestinations({ legalfina: [200, { status: 'alreadyOnList' }], script: [200, { ok: true, status: 'added' }] });
+    const retry = await savePerson('1', request('jordan@example.com'), allowed);
+
+    expect(retry.status).toBe('saved');
+    expect(called).toEqual(['legalfina', 'script']);
+  });
+
+  it('saves nobody who left the duplicate check column empty', async () => {
+    await storeGroup();
+    const called = answerDestinations({ legalfina: [200, { status: 'added' }], script: [200, { ok: true, status: 'added' }] });
+
+    const answer = await savePerson('1', request(''), allowed);
+
+    expect(answer).toEqual({ status: 'missingValue', columnName: 'Email' });
+    expect(called).toEqual([]);
+  });
+
+  it('skips destinations that are switched off', async () => {
+    await storeGroup(group => (group.destinations = [{ ...list, isOn: false }, sheet]));
+    const called = answerDestinations({ legalfina: [200, { status: 'added' }], script: [200, { ok: true, status: 'added' }] });
+
+    await savePerson('1', request('jordan@example.com'), allowed);
+    expect(called).toEqual(['script']);
+  });
+
+  it('fails when there is nowhere to save, when a setup is unfinished, or when the browser has no access', async () => {
+    await storeGroup(group => (group.destinations = []));
+    expect((await savePerson('1', request('jordan@example.com'), allowed)).status).toBe('failed');
+
+    await storeGroup(group => (group.destinations = [{ ...list, connectionKey: '' }]));
+    expect((await savePerson('1', request('jordan@example.com'), allowed)).status).toBe('failed');
+
+    await storeGroup();
+    const called = answerDestinations({ legalfina: [200, { status: 'added' }], script: [200, { ok: true, status: 'added' }] });
+    const refused = await savePerson('1', request('jordan@example.com'), async () => false);
+    expect(refused.status).toBe('failed');
+    expect(called).toEqual([]);
+  });
+
+  it('keeps only the duplicate check value when history is switched off', async () => {
+    await storeGroup();
+    const stored = (await chrome.storage.local.get('settings'))['settings'] as { keepsHistory: boolean };
+    await chrome.storage.local.set({ settings: { ...stored, keepsHistory: false } });
+    answerDestinations({ legalfina: [200, { status: 'added' }], script: [200, { ok: true, status: 'added' }] });
+
+    await savePerson('1', request('jordan@example.com'), allowed);
+
+    expect((await loadHistory())[0]).toMatchObject({ personName: '', row: [], duplicateCheckValue: 'jordan@example.com' });
+  });
+});

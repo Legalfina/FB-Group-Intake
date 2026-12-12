@@ -1,0 +1,69 @@
+/* The toolbar popup. It shares the options page's colors and controls (options.css is loaded first). */
+
+body {
+  width: 340px;
+}
+
+.popup {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.popup-head {
+  padding: 2px 2px 4px;
+}
+
+.popup-empty {
+  background: var(--purple-soft);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.popup-groups {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.popup-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.popup-group + .popup-group {
+  border-top: 1px solid var(--rule);
+}
+
+.popup-group:hover {
+  background: var(--purple-soft);
+}
+
+.popup-group-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.popup-group-name {
+  display: block;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popup-go {
+  color: var(--muted);
+}
+
+.popup .button {
+  justify-content: center;
+}

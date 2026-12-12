@@ -1,0 +1,36 @@
+{
+  "name": "fb-group-intake",
+  "version": "1.0.0",
+  "description": "Facebook Group Intake Tool: a free, open source Chrome extension by Legalfina that saves the answers people give when they ask to join your Facebook group, then approves them.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://www.legalfina.com/en/tools/facebook-group-intake",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Legalfina/FB-Group-Intake.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "zip": "node build.mjs && node scripts/zip.mjs",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.24.0",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "preact": "^10.25.1"
+  }
+}

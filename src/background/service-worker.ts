@@ -1,0 +1,34 @@
+// The background worker: answers the page script's requests. It holds no state of its own (the browser may stop
+// and restart it at any time); everything it needs is read from storage per request.
+import type { Message } from '../shared/messages';
+import { markApproved, savePerson } from './save-person';
+
+chrome.runtime.onMessage.addListener((message: Message, _sender, sendAnswer) => {
+  answer(message).then(sendAnswer);
+  // Returning true tells the browser the answer comes later, once the promise above settles.
+  return true;
+});
+
+async function answer(message: Message): Promise<unknown> {
+  switch (message.type) {
+    case 'savePerson':
+      return savePerson(message.groupKey, message.request);
+    case 'markApproved':
+      return markApproved(message.historyId);
+    case 'openOptions':
+      return openOptions(message.groupKey);
+  }
+}
+
+async function openOptions(groupKey: string | undefined): Promise<void> {
+  const optionsPage = chrome.runtime.getURL('options.html');
+  const address = groupKey ? `${optionsPage}#group=${encodeURIComponent(groupKey)}` : optionsPage;
+  await chrome.tabs.create({ url: address });
+}
+
+// A first install opens the settings, which explain the one thing to do next: visit a group's member requests.
+chrome.runtime.onInstalled.addListener(details => {
+  if (details.reason === chrome.runtime.OnInstalledReason.INSTALL) {
+    void chrome.tabs.create({ url: chrome.runtime.getURL('options.html') });
+  }
+});

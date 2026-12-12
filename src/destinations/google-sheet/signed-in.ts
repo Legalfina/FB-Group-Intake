@@ -1,0 +1,166 @@
+// Way 3 of 3 to reach a Google Sheet: the owner signs in with Google (google-account.ts) and the extension writes
+// to a spreadsheet it made for them, straight through Google's Sheets API.
+import type { GoogleSheetSetup, SaveOutcome, Settings } from '../../shared/types';
+import { failed, type TestResult } from '../destination';
+import { freshAccessToken } from './google-account';
+import {
+  columnHolds,
+  columnLetters,
+  duplicateCheckValueOf,
+  headingsAfterAdding,
+  quotedTabName,
+  sameHeading,
+  spreadsheetIdIn,
+  valuesUnderHeadings,
+  type SheetRow
+} from './sheet-row';
+
+const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
+
+const NOT_SIGNED_IN = 'Sign in with Google again: the sign-in has run out.';
+
+/** Why a sheet the owner pasted cannot be used with Sign in with Google. */
+const NOT_OURS =
+  'Google only lets this extension write to sheets it made itself. Use "Make a new sheet", or switch this sheet to ' +
+  '"Share a link" or "Apps Script".';
+
+interface SheetsError {
+  error?: { message?: string; status?: string };
+}
+
+/** One call to the Sheets API. Returns the parsed answer, or a message for the owner when Google refused. */
+async function callSheets<T>(token: string, path: string, method: 'GET' | 'POST' | 'PUT', body?: object): Promise<T | string> {
+  let response: Response;
+  try {
+    response = await fetch(`${SHEETS_API}${path}`, {
+      method,
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return `Could not reach Google Sheets (${reason}).`;
+  }
+
+  if (response.ok) {
+    return (await response.json()) as T;
+  }
+  const isNotOurs = response.status === 403 || response.status === 404;
+  if (isNotOurs) {
+    return NOT_OURS;
+  }
+  const details = (await response.json().catch(() => null)) as SheetsError | null;
+  return `Google Sheets answered: ${details?.error?.message ?? `error ${response.status}`}`;
+}
+
+/** Makes a new spreadsheet in the owner's Drive and returns its address. */
+export async function makeNewSheet(title: string, settings: Settings): Promise<{ sheetAddress: string } | { problem: string }> {
+  const token = await freshAccessToken(settings);
+  if (!token) {
+    return { problem: NOT_SIGNED_IN };
+  }
+  const made = await callSheets<{ spreadsheetUrl: string }>(token, '', 'POST', { properties: { title } });
+  return typeof made === 'string' ? { problem: made } : { sheetAddress: made.spreadsheetUrl };
+}
+
+interface SpreadsheetInfo {
+  properties: { title: string };
+  sheets: { properties: { title: string } }[];
+}
+
+/** The tab to write to: the one the owner named, else the spreadsheet's first. */
+async function tabToUse(token: string, spreadsheetId: string, wantedTabName: string): Promise<{ tabName: string; title: string } | string> {
+  const info = await callSheets<SpreadsheetInfo>(token, `/${spreadsheetId}?fields=properties.title,sheets.properties.title`, 'GET');
+  if (typeof info === 'string') {
+    return info;
+  }
+  const tabNames = info.sheets.map(sheet => sheet.properties.title);
+  const firstTab = tabNames[0];
+  if (wantedTabName.length === 0) {
+    return firstTab ? { tabName: firstTab, title: info.properties.title } : 'This spreadsheet has no tabs.';
+  }
+  const match = tabNames.find(name => sameHeading(name, wantedTabName));
+  return match ? { tabName: match, title: info.properties.title } : `The spreadsheet has no tab called "${wantedTabName}".`;
+}
+
+async function readCells(token: string, spreadsheetId: string, range: string, readBy: 'ROWS' | 'COLUMNS'): Promise<string[] | string> {
+  const answer = await callSheets<{ values?: string[][] }>(
+    token,
+    `/${spreadsheetId}/values/${encodeURIComponent(range)}?majorDimension=${readBy}`,
+    'GET'
+  );
+  return typeof answer === 'string' ? answer : answer.values?.[0] ?? [];
+}
+
+export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, settings: Settings): Promise<SaveOutcome> {
+  const token = await freshAccessToken(settings);
+  const spreadsheetId = spreadsheetIdIn(setup.sheetAddress);
+  if (!token) {
+    return failed(NOT_SIGNED_IN);
+  }
+  if (!spreadsheetId) {
+    return failed('The Google Sheet address is not a spreadsheet link.');
+  }
+
+  const tab = await tabToUse(token, spreadsheetId, setup.tabName.trim());
+  if (typeof tab === 'string') {
+    return failed(tab);
+  }
+  const quotedTab = quotedTabName(tab.tabName);
+
+  // 1. The heading row: add any of our headings the sheet lacks.
+  const existingHeadings = await readCells(token, spreadsheetId, `${quotedTab}!1:1`, 'ROWS');
+  if (typeof existingHeadings === 'string') {
+    return failed(existingHeadings);
+  }
+  const headings = headingsAfterAdding(existingHeadings, row.headers);
+  const headingsChanged = headings.length !== existingHeadings.length;
+  if (headingsChanged) {
+    // RAW keeps every value exactly as text: nothing a stranger typed is ever run as a formula.
+    const written = await callSheets(token, `/${spreadsheetId}/values/${encodeURIComponent(`${quotedTab}!1:1`)}?valueInputOption=RAW`, 'PUT', {
+      values: [headings]
+    });
+    if (typeof written === 'string') {
+      return failed(written);
+    }
+  }
+
+  // 2. The duplicate check: is this person's value already in that column?
+  const duplicateCheckValue = duplicateCheckValueOf(row);
+  const checkColumnAt = row.duplicateCheckHeader == null ? -1 : headings.findIndex(heading => sameHeading(heading, row.duplicateCheckHeader ?? ''));
+  if (checkColumnAt >= 0 && duplicateCheckValue.length > 0) {
+    const letters = columnLetters(checkColumnAt);
+    const columnCells = await readCells(token, spreadsheetId, `${quotedTab}!${letters}2:${letters}`, 'COLUMNS');
+    if (typeof columnCells === 'string') {
+      return failed(columnCells);
+    }
+    if (columnHolds(columnCells, duplicateCheckValue)) {
+      return { status: 'alreadyThere' };
+    }
+  }
+
+  // 3. The person's row, under the sheet's own heading order.
+  const appended = await callSheets(
+    token,
+    `/${spreadsheetId}/values/${encodeURIComponent(`${quotedTab}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    'POST',
+    { values: [valuesUnderHeadings(headings, row)] }
+  );
+  return typeof appended === 'string' ? failed(appended) : { status: 'added' };
+}
+
+export async function testSignedIn(setup: GoogleSheetSetup, settings: Settings): Promise<TestResult> {
+  const token = await freshAccessToken(settings);
+  const spreadsheetId = spreadsheetIdIn(setup.sheetAddress);
+  if (!token) {
+    return { works: false, message: NOT_SIGNED_IN };
+  }
+  if (!spreadsheetId) {
+    return { works: false, message: 'Make a new sheet first, or paste the link of one this extension made.' };
+  }
+  const tab = await tabToUse(token, spreadsheetId, setup.tabName.trim());
+  if (typeof tab === 'string') {
+    return { works: false, message: tab };
+  }
+  return { works: true, message: `Connected to the sheet "${tab.title}" (tab "${tab.tabName}").` };
+}

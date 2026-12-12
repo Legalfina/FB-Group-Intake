@@ -7,7 +7,7 @@ import {
   columnHolds,
   columnLetters,
   duplicateCheckValueOf,
-  headingsAfterAdding,
+  headingsToAdd,
   quotedTabName,
   sameHeading,
   spreadsheetIdIn,
@@ -21,8 +21,8 @@ const NOT_SIGNED_IN = 'Sign in with Google again: the sign-in has run out.';
 
 /** Why a sheet the owner pasted cannot be used with Sign in with Google. */
 const NOT_OURS =
-  'Google only lets this extension write to sheets it made itself. Use "Make a new sheet", or switch this sheet to ' +
-  '"Share a link" or "Apps Script".';
+  'Google only lets this extension write to sheets it made itself. Press "Make a new sheet", or switch this ' +
+  'destination to "Your own sheet" to use a sheet you already have.';
 
 interface SheetsError {
   error?: { message?: string; status?: string };
@@ -108,17 +108,19 @@ export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, setti
   }
   const quotedTab = quotedTabName(tab.tabName);
 
-  // 1. The heading row: add any of our headings the sheet lacks.
+  // 1. The heading row: our headings the sheet lacks are written after its last one. Cells already there are never
+  //    written to, so the owner's own headings, formulas and formatting stay exactly as they are.
   const existingHeadings = await readCells(token, spreadsheetId, `${quotedTab}!1:1`, 'ROWS');
   if (typeof existingHeadings === 'string') {
     return failed(existingHeadings);
   }
-  const headings = headingsAfterAdding(existingHeadings, row.headers);
-  const headingsChanged = headings.length !== existingHeadings.length;
-  if (headingsChanged) {
+  const newHeadings = headingsToAdd(existingHeadings, row.headers);
+  const headings = [...existingHeadings, ...newHeadings];
+  if (newHeadings.length > 0) {
+    const firstNewCell = `${quotedTab}!${columnLetters(existingHeadings.length)}1`;
     // RAW keeps every value exactly as text: nothing a stranger typed is ever run as a formula.
-    const written = await callSheets(token, `/${spreadsheetId}/values/${encodeURIComponent(`${quotedTab}!1:1`)}?valueInputOption=RAW`, 'PUT', {
-      values: [headings]
+    const written = await callSheets(token, `/${spreadsheetId}/values/${encodeURIComponent(firstNewCell)}?valueInputOption=RAW`, 'PUT', {
+      values: [newHeadings]
     });
     if (typeof written === 'string') {
       return failed(written);
@@ -139,7 +141,8 @@ export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, setti
     }
   }
 
-  // 3. The person's row, under the sheet's own heading order.
+  // 3. The person's row, under the sheet's own heading order. INSERT_ROWS adds a new row after the last one in use:
+  //    no row already there is ever written over.
   const appended = await callSheets(
     token,
     `/${spreadsheetId}/values/${encodeURIComponent(`${quotedTab}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,

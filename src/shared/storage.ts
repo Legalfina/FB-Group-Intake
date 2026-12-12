@@ -41,7 +41,25 @@ export async function loadSettings(): Promise<Settings> {
   const stored = await chrome.storage.local.get(SETTINGS_KEY);
   const saved = stored[SETTINGS_KEY] as Partial<Settings> | undefined;
   // Settings saved by an older version may lack newer fields: the defaults fill them in.
-  return { ...defaultSettings(), ...saved };
+  return inTodaysShape({ ...defaultSettings(), ...saved });
+}
+
+/**
+ * Settings as this version understands them. Version 1.0 offered destinations and ways to reach a sheet that are
+ * gone: such a destination is dropped (the group then shows it needs one) and such a sheet asks for a script.
+ */
+export function inTodaysShape(settings: Settings): Settings {
+  const knownKinds = ['googleSheet', 'webAddress'];
+  const knownSheetMethods = ['appsScript', 'signIn'];
+  for (const group of settings.groups) {
+    group.destinations = group.destinations
+      .filter(destination => knownKinds.includes(destination.kind))
+      .map(destination => {
+        const isOldSheetMethod = destination.kind === 'googleSheet' && !knownSheetMethods.includes(destination.method);
+        return isOldSheetMethod ? { ...destination, method: 'appsScript' as const } : destination;
+      });
+  }
+  return settings;
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {

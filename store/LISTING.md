@@ -4,11 +4,11 @@ Everything to paste into the Chrome Web Store developer dashboard. The zip to up
 
 ## Store listing
 
-**Name** (from the manifest): Facebook Group Intake Tool
+**Name** (from the manifest): FB Group Intake
 
 **Summary** (132 characters at most):
 
-> Save the answers people give when they ask to join your Facebook group to Google Sheets or an email list, then approve them. Free.
+> Save the answers people give when they ask to join your Facebook group to Google Sheets or any web address, then approve them. Free.
 
 **Category:** Workflow & Planning (under Productivity)
 
@@ -17,15 +17,14 @@ Everything to paste into the Chrome Web Store developer dashboard. The zip to up
 **Description:**
 
 ```
-When people ask to join your Facebook group, they answer your membership questions: their email address, what they need, where they live. The Facebook Group Intake Tool saves those answers for you, then approves the person.
+When people ask to join your Facebook group, they answer your membership questions: their email address, what they need, where they live. FB Group Intake saves those answers for you, then approves the person.
 
 Made for group admins and moderators who are tired of copying answers into a spreadsheet by hand.
 
 WHERE THE ANSWERS GO
-• Google Sheets: one row per person, under your own column names
-• A Legalfina Email Marketing list
-• Any web address: your CRM's webhook, Zapier, Make, n8n or your own server
-• Or all of them at once
+• Google Sheets: one row per person, added below the rows already there
+• Any web address: your CRM or email tool's webhook, Zapier, Make, n8n or your own server
+• Or both
 
 HOW IT WORKS
 1. Open your group's Member requests page. Your questions show up in the settings by themselves.
@@ -35,6 +34,7 @@ HOW IT WORKS
 WHAT IT PROMISES
 • Saved first, approved second. A person is approved only if every destination took them. If one fails, approving stops and the page says why.
 • No duplicates. Pick the column that tells people apart (usually the email address) and nobody is saved twice.
+• Never overwrites. Rows already in your sheet, and your own headings, are left exactly as they are.
 • Approve by itself, on conditions you set, such as "Email is filled in". Optional.
 • A practice run that saves without approving, so you can try your setup on real requests.
 
@@ -78,7 +78,7 @@ The screenshots show made-up people only.
 | Host permission `https://*.facebook.com/*` | The extension reads member requests on the user's group's Member requests page and presses Approve there. It acts on that page only. |
 | `storage` | Keeps the user's setup (groups, columns, destinations, rules) and the history of saved people in the browser. |
 | `identity` | Only for the optional "Sign in with Google", which lets the extension write to a Google Sheet it made in the user's Drive. |
-| Optional host permissions `https://*/*` | Nothing is granted at install. When the user adds a destination (their Google Apps Script, their CRM's webhook, their Legalfina site), the extension asks for that one site, at that moment, so it can send the row there. |
+| Optional host permissions `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*` | Nothing is granted at install. When the user adds a destination (their Google Apps Script, their CRM's webhook, a server on their own computer), the extension asks for that one site, at that moment, so it can send the row there. |
 
 **Remote code:** No. All code is in the package. Nothing is minified.
 
@@ -101,7 +101,8 @@ Certify all three statements: the data is not sold, is not used for purposes unr
 
 ## A note on the name and icon
 
-The name starts with "Facebook" and the icon carries Facebook's blue "f". The store's reviewers, and Meta's brand
-rules, sometimes object to both. If a review comes back asking for a change, the usual accepted form is
-"Group Intake Tool for Facebook" with an icon without the "f": the name is in `src/manifest.json` and a handful of
-page titles, the badge is the blue circle and white path in `src/images/mark.svg`.
+"FB" and the icon's blue "f" both point at Facebook. The store's reviewers, and Meta's brand rules, sometimes object
+to a product name or icon that uses another company's mark. If a review asks for a change, the usual accepted form
+is "Group Intake for Facebook" with an icon without the "f": the name is in `src/manifest.json`, the options and
+popup pages and their titles; the badge is the blue circle and white path in `src/images/mark.svg` (and the PNGs in
+`src/icons/` made from it).

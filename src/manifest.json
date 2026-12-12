@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Facebook Group Intake Tool",
-  "short_name": "Group Intake",
-  "description": "Save the answers people give when they ask to join your Facebook group to Google Sheets, an email list or any web address. Free.",
-  "version": "1.0.0",
+  "name": "FB Group Intake",
+  "short_name": "FB Group Intake",
+  "description": "Save the answers people give when they ask to join your Facebook group to Google Sheets or any web address, then approve them. Free.",
+  "version": "1.1.0",
   "minimum_chrome_version": "120",
   "author": "Legalfina",
   "homepage_url": "https://www.legalfina.com/en/tools/facebook-group-intake",
@@ -14,7 +14,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Facebook Group Intake Tool",
+    "default_title": "FB Group Intake",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
@@ -37,7 +37,8 @@
   ],
   "optional_host_permissions": [
     "https://*/*",
-    "http://localhost/*"
+    "http://localhost/*",
+    "http://127.0.0.1/*"
   ],
   "content_scripts": [
     {

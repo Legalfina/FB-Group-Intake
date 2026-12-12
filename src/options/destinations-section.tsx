@@ -4,10 +4,9 @@ import { useState } from 'preact/hooks';
 import { destinationFor } from '../destinations';
 import type { TestResult } from '../destinations/destination';
 import { samplePerson } from '../destinations/person';
-import type { DestinationSetup, GoogleSheetSetup, GroupSetup, LegalfinaListSetup, Settings, WebAddressSetup } from '../shared/types';
+import type { DestinationSetup, GoogleSheetSetup, GroupSetup, Settings, WebAddressSetup } from '../shared/types';
 import { BusyButton, Pill, Switch } from './controls';
 import { GoogleSheetFields } from './google-sheet-fields';
-import { LegalfinaListFields } from './legalfina-list-fields';
 import { SUGGEST_INTEGRATION_ADDRESS } from './links';
 import { changeGroup, newId } from './use-settings';
 import { WebAddressFields } from './web-address-fields';
@@ -15,12 +14,8 @@ import { WebAddressFields } from './web-address-fields';
 /** Changes one destination of a group and saves it. */
 export type ChangeDestination<TSetup extends DestinationSetup> = (edit: (setup: TSetup) => void) => void;
 
-function newLegalfinaList(): LegalfinaListSetup {
-  return { kind: 'legalfinaList', id: newId('list'), isOn: true, siteAddress: 'https://www.legalfina.com', connectionKey: '' };
-}
-
 function newGoogleSheet(): GoogleSheetSetup {
-  return { kind: 'googleSheet', id: newId('sheet'), isOn: true, method: 'shareLink', sheetAddress: '', scriptAddress: '', tabName: '' };
+  return { kind: 'googleSheet', id: newId('sheet'), isOn: true, method: 'appsScript', sheetAddress: '', scriptAddress: '', tabName: '' };
 }
 
 function newWebAddress(): WebAddressSetup {
@@ -28,17 +23,14 @@ function newWebAddress(): WebAddressSetup {
 }
 
 const KINDS: { title: string; lead: string; picture: string; make(): DestinationSetup }[] = [
-  { title: 'Google Sheet', lead: 'A new row for every person.', picture: 'images/google-sheets.svg', make: newGoogleSheet },
-  { title: 'Legalfina email list', lead: 'Add each person to a list in Legalfina Email Marketing.', picture: 'images/legalfina.svg', make: newLegalfinaList },
-  { title: 'Any web address', lead: 'Your CRM, Zapier, Make or your own server.', picture: 'images/web-address.svg', make: newWebAddress }
+  { title: 'Google Sheet', lead: 'A new row for every person, below the rows already there.', picture: 'images/google-sheets.svg', make: newGoogleSheet },
+  { title: 'Any web address', lead: "Your CRM or email tool's webhook, Zapier, Make or your own server.", picture: 'images/web-address.svg', make: newWebAddress }
 ];
 
 function titleOf(setup: DestinationSetup): string {
   switch (setup.kind) {
     case 'googleSheet':
       return 'Google Sheet';
-    case 'legalfinaList':
-      return setup.listName ? `Legalfina email list: ${setup.listName}` : 'Legalfina email list';
     case 'webAddress':
       return setup.label.trim() || 'Web address';
   }
@@ -48,8 +40,6 @@ function pictureOf(setup: DestinationSetup): string {
   switch (setup.kind) {
     case 'googleSheet':
       return 'images/google-sheets.svg';
-    case 'legalfinaList':
-      return 'images/legalfina.svg';
     case 'webAddress':
       return 'images/web-address.svg';
   }
@@ -77,7 +67,13 @@ function DestinationCard(props: { group: GroupSetup; settings: Settings; setup: 
     // The browser only lets an extension ask for access to a site in direct answer to a click, so this comes
     // before anything else that waits.
     const sites = destination.sitesNeeded(setup, settings);
-    const isAllowed = sites.length === 0 || (await chrome.permissions.request({ origins: sites }));
+    let isAllowed = sites.length === 0;
+    try {
+      isAllowed = isAllowed || (await chrome.permissions.request({ origins: sites }));
+    } catch {
+      // The browser refuses to even ask for an address the extension can never reach (one that isn't https).
+      isAllowed = false;
+    }
     if (!isAllowed) {
       setTestResult({ works: false, message: 'The browser was not allowed to reach it. Press Test again and choose Allow.' });
       return;
@@ -152,7 +148,6 @@ export function DestinationsSection({ group, settings }: { group: GroupSetup; se
       {group.destinations.map(setup => (
         <DestinationCard key={setup.id} group={group} settings={settings} setup={setup}>
           {setup.kind === 'googleSheet' ? <GoogleSheetFields group={group} settings={settings} setup={setup} change={changerFor(setup)} /> : null}
-          {setup.kind === 'legalfinaList' ? <LegalfinaListFields setup={setup} change={changerFor(setup)} /> : null}
           {setup.kind === 'webAddress' ? <WebAddressFields group={group} setup={setup} change={changerFor(setup)} /> : null}
         </DestinationCard>
       ))}

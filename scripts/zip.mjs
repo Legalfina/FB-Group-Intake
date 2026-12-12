@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 
 const { version } = JSON.parse(readFileSync('dist/manifest.json', 'utf8'));
-const zipName = `facebook-group-intake-tool-${version}.zip`;
+const zipName = `fb-group-intake-${version}.zip`;
 
 rmSync(zipName, { force: true });
 // -X leaves out the extra file attributes macOS adds; -r takes the whole folder.

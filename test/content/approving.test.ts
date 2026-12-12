@@ -15,16 +15,28 @@ let declined: string[];
 /** Stands in for Facebook: pressing a card's Approve or Decline removes the card, as the real page does. */
 function wireUpFacebook(): void {
   for (const card of Array.from(document.querySelectorAll('[role="article"]'))) {
-    const name = (card.getAttribute('aria-label') ?? '').replace('Member request from ', '');
-    card.querySelector(`[aria-label="Approve ${name}"]`)!.addEventListener('click', () => {
-      approved.push(name);
-      card.remove();
-    });
-    card.querySelector(`[aria-label="Decline ${name}"]`)!.addEventListener('click', () => {
-      declined.push(name);
-      card.remove();
-    });
+    wireUpCard(card);
   }
+}
+
+function wireUpCard(card: Element): void {
+  const name = (card.getAttribute('aria-label') ?? '').replace('Member request from ', '');
+  card.querySelector(`[aria-label="Approve ${name}"]`)!.addEventListener('click', () => {
+    approved.push(name);
+    card.remove();
+  });
+  card.querySelector(`[aria-label="Decline ${name}"]`)!.addEventListener('click', () => {
+    declined.push(name);
+    card.remove();
+  });
+}
+
+/** Facebook redrawing a person's card: the same request, new elements (the old ones leave the page). */
+function redrawCardOf(name: string): void {
+  const card = document.querySelector(`[aria-label="Member request from ${name}"]`)!;
+  const redrawn = card.cloneNode(true) as Element;
+  card.replaceWith(redrawn);
+  wireUpCard(redrawn);
 }
 
 async function openPage(changeGroup: (group: GroupSetup) => void, save: (request: MemberRequest) => SavePersonAnswer): Promise<RequestsPage> {
@@ -136,6 +148,50 @@ describe('Save & approve all', () => {
   });
 });
 
+describe('when Facebook redraws the page', () => {
+  it('presses the Approve button on the card as it is now, not the one read before saving', async () => {
+    const page = await openPage(() => undefined, request => {
+      // While the person is being saved, Facebook redraws their card.
+      redrawCardOf(request.name);
+      return saved();
+    });
+    await page.handleOne('100000000000001');
+    page.leave();
+
+    expect(approved).toEqual(['Jordan Sample']);
+    expect(page.store.get().run.kind).toBe('idle');
+  });
+
+  it('does not count a redrawn but still pending card as approved', async () => {
+    const page = await openPage(() => undefined, saved);
+    // Facebook ignores the press and redraws the card, Approve and all: the person is still waiting.
+    const card = document.querySelector('[aria-label="Member request from Jordan Sample"]')!;
+    const button = card.querySelector('[aria-label="Approve Jordan Sample"]')!;
+    button.replaceWith(button.cloneNode(true));
+    card.querySelector('[aria-label="Approve Jordan Sample"]')!.addEventListener('click', () => redrawCardOf('Jordan Sample'));
+
+    await page.handleOne('100000000000001');
+    page.leave();
+
+    expect(page.store.get().run.kind).toBe('stopped');
+  });
+});
+
+describe('one person at a time', () => {
+  it('saves a person once when their button is pressed twice quickly', async () => {
+    let saves = 0;
+    const page = await openPage(() => undefined, () => {
+      saves++;
+      return saved();
+    });
+    await Promise.all([page.handleOne('100000000000001'), page.handleOne('100000000000001')]);
+    page.leave();
+
+    expect(saves).toBe(1);
+    expect(approved).toEqual(['Jordan Sample']);
+  });
+});
+
 describe('approving by itself', () => {
   it('follows the rules: declines matches, approves who passes, leaves the rest', async () => {
     const page = await openPage(group => {
@@ -156,3 +212,41 @@ describe('approving by itself', () => {
     expect(page.store.get().tally).toMatchObject({ approved: 1, declined: 1, leftPending: 1 });
   });
 });
+
+describe('approving by itself, then by hand', () => {
+  it('lets "Save & approve all" approve the people approving by itself left pending', async () => {
+    const page = await openPage(group => {
+      group.automation.approvesByItself = true;
+      // Nobody passes this rule, so approving by itself leaves everyone pending.
+      group.automation.approveWhenAll = [{ id: 'c', columnId: 'name', test: 'is', text: 'nobody' }];
+    }, saved);
+    await vi.waitFor(() => expect(page.store.get().run.kind).toBe('finished'), { timeout: 4000 });
+    expect(approved).toEqual([]);
+
+    await page.run({ isByItself: false });
+    page.leave();
+
+    expect(approved).toEqual(['Jordan Sample', 'Sample Page Curator', "Riley O'Example-Tester"]);
+  });
+
+  it('waits for the owner after a failure instead of trying again by itself', async () => {
+    let saves = 0;
+    const page = await openPage(
+      group => (group.automation.approvesByItself = true),
+      () => {
+        saves++;
+        return { status: 'failed', message: 'Google Sheet: the sheet is gone.', results: [] };
+      }
+    );
+    await vi.waitFor(() => expect(page.store.get().run.kind).toBe('stopped'), { timeout: 4000 });
+
+    // Closing the banner does not start it again, however long the page stays open.
+    page.dismissResult();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    page.leave();
+
+    expect(saves).toBe(1);
+    expect(page.store.get().isByItselfPaused).toBe(true);
+  });
+});
+

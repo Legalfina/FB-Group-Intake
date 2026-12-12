@@ -1,33 +1,22 @@
 # Connecting a Google Sheet
 
-There are three ways. All of them write one row per person under headings named after your columns, never move
-or delete your own columns, and never add a person whose duplicate check value is already in the sheet.
+There are two ways. Both write one row per person under headings named after your columns, and both promise the
+same about your sheet:
 
-| | Share a link | Sign in with Google | Your own script |
-| --- | --- | --- | --- |
-| Setup | Share the sheet, paste its link | One click | About 3 minutes |
-| Which sheet | Any sheet you can share | A new sheet the extension makes | Any sheet you own |
-| Who handles the rows | A helper on Legalfina's servers passes each row to Google and keeps nothing | Your browser talks to Google directly | Your browser talks to your own script |
-| Sheet sharing | Anyone with the link can edit (or share it only with the helper's Google address, shown in the settings) | Stays private | Stays private |
+- a person is always a **new row** after the last one; no row already there is ever written over;
+- your own headings, column order, formulas and formatting are left alone; a heading the sheet lacks is added after
+  your last one (only a brand-new, empty tab gets its heading row made bold and frozen);
+- nobody whose email (or the column you chose for duplicates) is already in the sheet is added again;
+- text people typed is saved as text, never run as a formula.
 
-## Share a link
+| | Your own sheet | Sign in with Google |
+| --- | --- | --- |
+| Which sheet | Any sheet you own | A new sheet the extension makes |
+| Setup | About 3 minutes, once per sheet | One click |
+| Who handles the rows | Your browser talks to the script in your own sheet | Your browser talks to Google directly |
+| Sheet sharing | Stays private | Stays private |
 
-1. Open your sheet and press **Share**.
-2. Under **General access** choose **Anyone with the link** and set the role to **Editor**. (Or keep it restricted
-   and add the helper's Google address, shown in the extension's settings, as an Editor.)
-3. Copy the link, paste it into the extension and press **Test**.
-
-Anyone who has an "anyone with the link can edit" link can change the sheet, so keep the link to yourself.
-
-## Sign in with Google
-
-1. In the extension's settings, choose **Sign in with Google** on the Google Sheet card and sign in.
-2. Press **Make a new sheet**.
-
-The permission asked of Google only covers spreadsheets the extension made itself. It cannot see the rest of your
-Drive, which is also why it cannot write to a sheet you made by hand: use one of the other two ways for that.
-
-## Your own script
+## Your own sheet (Apps Script)
 
 1. Open your sheet, then **Extensions → Apps Script**.
 2. Delete what is there and paste the script. The settings page has a **Copy the script** button; the file is
@@ -40,3 +29,23 @@ Drive, which is also why it cannot write to a sheet you made by hand: use one of
 
 "Anyone" means anyone who has the web app address can add a row, and nothing else. Keep the address to yourself.
 If you change the script later, deploy a **new version** (Deploy → Manage deployments → edit) for it to take effect.
+
+## Sign in with Google
+
+1. In the extension's settings, choose **Sign in with Google** on the Google Sheet card and sign in.
+2. Press **Make a new sheet**.
+
+### Why only a sheet the extension makes?
+
+Google sorts what an app may ask for into tiers. "See and edit only the files this app made" (`drive.file`) is open
+to any app. "See and edit all your spreadsheets" is a sensitive permission: an app may only ask the public for it
+after Google has reviewed and verified it, and until then Google shows everyone a warning and caps it at 100 people.
+The extension asks for the narrow one, so it works for everyone today and can never see the rest of your Drive.
+
+To use a sheet you already have, choose **Your own sheet** instead.
+
+## Don't rename headings in the sheet
+
+The extension finds its columns by their headings. If you rename one in the sheet, the next person gets a new
+column under the old name. Rename the column in the extension instead (Step 1 of the group's setup); the sheet then
+gets a new column under the new name, and the earlier rows stay under the old heading.

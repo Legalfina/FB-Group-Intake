@@ -52,7 +52,7 @@ function Popup(): JSX.Element | null {
       <header class="popup-head">
         <img src="icons/icon-128.png" alt="" />
         <span>
-          <span class="brand-name">Facebook Group Intake Tool</span>
+          <span class="brand-name">FB Group Intake</span>
           <span class="brand-by">Free, by Legalfina</span>
         </span>
       </header>

@@ -3,7 +3,7 @@
 //   member request  one person asking to join a Facebook group, as read from the page
 //   column          one named value we save for a person ("Email", "Case type")
 //   row             a person's values for every column, in order: what a destination receives
-//   destination     somewhere a row is saved (an email list, a Google Sheet, a web address)
+//   destination     somewhere a row is saved (a Google Sheet, a web address)
 //   group setup     everything the owner chose for one Facebook group
 
 /** One question the group asks people who want to join, with what this person answered. */
@@ -70,27 +70,19 @@ export type Row = RowValue[];
 
 // ---- Destinations -------------------------------------------------------------------------------------------------
 
-/** A Legalfina Email Marketing list, reached with the connection key made on that list's page. */
-export interface LegalfinaListSetup {
-  kind: 'legalfinaList';
-  id: string;
-  isOn: boolean;
-  /** The Legalfina site the list is on: www.legalfina.com, or a firm's own Legalfina address. */
-  siteAddress: string;
-  connectionKey: string;
-  /** Shown once the connection was tested, so the owner sees which list the key belongs to. */
-  listName?: string;
-}
-
-/** The three ways to write to a Google Sheet. Each asks something different of the owner. */
-export type GoogleSheetMethod = 'shareLink' | 'signIn' | 'appsScript';
+/**
+ * The two ways to write to a Google Sheet:
+ *   appsScript  a small script the owner pastes into their own sheet (any sheet they already have);
+ *   signIn      Sign in with Google: the extension makes a new sheet and writes to it with the owner's own token.
+ */
+export type GoogleSheetMethod = 'appsScript' | 'signIn';
 
 export interface GoogleSheetSetup {
   kind: 'googleSheet';
   id: string;
   isOn: boolean;
   method: GoogleSheetMethod;
-  /** shareLink and signIn: the sheet's own address. */
+  /** signIn: the address of the sheet the extension made. */
   sheetAddress: string;
   /** appsScript: the address of the web app the owner deployed from their sheet. */
   scriptAddress: string;
@@ -100,7 +92,7 @@ export interface GoogleSheetSetup {
 
 export type WebAddressFormat = 'json' | 'form' | 'addressOnly';
 
-/** Any web address: a form handler, a CRM's webhook, Zapier, Make, your own server. */
+/** Any web address: a form handler, a CRM or email tool's webhook, Zapier, Make, your own server. */
 export interface WebAddressSetup {
   kind: 'webAddress';
   id: string;
@@ -116,7 +108,7 @@ export interface WebAddressSetup {
   headers: string;
 }
 
-export type DestinationSetup = LegalfinaListSetup | GoogleSheetSetup | WebAddressSetup;
+export type DestinationSetup = GoogleSheetSetup | WebAddressSetup;
 export type DestinationKind = DestinationSetup['kind'];
 
 // ---- Rules --------------------------------------------------------------------------------------------------------
@@ -170,7 +162,7 @@ export interface Settings {
   groups: GroupSetup[];
   /** Keep each saved person in this browser's history (for the History page and CSV export). */
   keepsHistory: boolean;
-  /** Where the Legalfina-hosted helpers live. Changed only by developers running Legalfina locally. */
+  /** Where Sign in with Google is finished (it needs a secret an open source extension can't hold). Changed only by developers. */
   helperSiteAddress: string;
 }
 

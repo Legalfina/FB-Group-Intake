@@ -26,8 +26,8 @@ already there?" answer.
 5. **Test it** in `test/destinations/`: what it sends, how it reads "already there", and that a refusal comes
    back as a failure with a useful message.
 
-`web-address.ts` is the shortest complete example; `legalfina-list.ts` shows a destination with a key and a
-duplicate answer.
+`web-address.ts` is the shortest complete example; `google-sheet.ts` shows a destination with two ways of reaching
+it and a real duplicate answer (`alreadyThere`).
 
 ## Rules every destination follows
 

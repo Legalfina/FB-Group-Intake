@@ -11,9 +11,6 @@ export const PRIVACY_ADDRESS = `${SOURCE_CODE_ADDRESS}/blob/main/PRIVACY.md`;
 export const SHEETS_GUIDE_ADDRESS = `${SOURCE_CODE_ADDRESS}/blob/main/docs/google-sheets.md`;
 export const ADD_DESTINATION_GUIDE_ADDRESS = `${SOURCE_CODE_ADDRESS}/blob/main/docs/adding-a-destination.md`;
 
-/** Where a Legalfina list's connection key is made. */
-export const LEGALFINA_LISTS_GUIDE_ADDRESS = `${TOOL_PAGE_ADDRESS}#legalfina-list`;
-
 export function memberRequestsAddress(groupKey: string): string {
   return `https://www.facebook.com/groups/${encodeURIComponent(groupKey)}/member-requests`;
 }

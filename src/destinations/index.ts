@@ -4,11 +4,9 @@
 import type { DestinationKind, DestinationSetup } from '../shared/types';
 import type { Destination } from './destination';
 import { googleSheet } from './google-sheet';
-import { legalfinaList } from './legalfina-list';
 import { webAddress } from './web-address';
 
 const DESTINATIONS: { [Kind in DestinationKind]: Destination<Extract<DestinationSetup, { kind: Kind }>> } = {
-  legalfinaList,
   googleSheet,
   webAddress
 };

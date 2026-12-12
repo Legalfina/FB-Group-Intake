@@ -63,8 +63,7 @@ export class PageUi {
     const state = this.page.store.get();
     const group = state.group;
     const showsRows = group != null && group.isOn;
-    const isRunning = state.run.kind === 'running';
-    const canSave = showsRows && !isRunning && isReadyToSave(group);
+    const canSave = showsRows && !state.isBusy && isReadyToSave(group);
 
     for (const { card, personKey } of this.page.cardsOnPage()) {
       const row = this.rowFor(card);

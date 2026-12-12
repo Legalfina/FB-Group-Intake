@@ -2,11 +2,18 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
-/** An on/off switch with its label beside it. */
-export function Switch(props: { isOn: boolean; label: string; hint?: string; onChange(isOn: boolean): void }): JSX.Element {
+/** An on/off switch with its label beside it. A locked one shows its state and can't be changed (its title says why). */
+export function Switch(props: { isOn: boolean; label: string; hint?: string; isLocked?: boolean; lockedWhy?: string; onChange(isOn: boolean): void }): JSX.Element {
   return (
-    <label class="switch">
-      <input type="checkbox" role="switch" checked={props.isOn} onChange={event => props.onChange(event.currentTarget.checked)} />
+    <label class={props.isLocked ? 'switch is-locked' : 'switch'} title={props.isLocked ? props.lockedWhy : undefined}>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={props.isOn}
+        disabled={props.isLocked}
+        aria-label={props.label || props.lockedWhy}
+        onChange={event => props.onChange(event.currentTarget.checked)}
+      />
       <span class="switch-track" aria-hidden="true" />
       <span class="switch-words">
         <span class="switch-label">{props.label}</span>
@@ -28,8 +35,9 @@ export function Field(props: { label: string; hint?: ComponentChildren; children
 }
 
 /**
- * A text box that saves when the owner leaves it or stops typing for a moment, not on every key: storage is
- * written once per edit, and a half-typed address is never tested.
+ * A text box that saves when the owner leaves it (or presses Enter), not on every key: storage is written once per
+ * edit, and a half-typed address is never tested. `onChange` may answer false to refuse the value: the box then shows
+ * the stored value again.
  */
 export function TextBox(props: {
   value: string;
@@ -37,7 +45,7 @@ export function TextBox(props: {
   kind?: 'text' | 'password' | 'url' | 'number';
   isWide?: boolean;
   label?: string;
-  onChange(value: string): void;
+  onChange(value: string): void | boolean;
 }): JSX.Element {
   const [draft, setDraft] = useState(props.value);
 
@@ -45,8 +53,12 @@ export function TextBox(props: {
   useEffect(() => setDraft(props.value), [props.value]);
 
   const save = (): void => {
-    if (draft !== props.value) {
-      props.onChange(draft);
+    if (draft === props.value) {
+      return;
+    }
+    const wasRefused = props.onChange(draft) === false;
+    if (wasRefused) {
+      setDraft(props.value);
     }
   };
 

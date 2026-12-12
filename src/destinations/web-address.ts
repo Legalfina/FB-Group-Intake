@@ -1,13 +1,20 @@
-// Any web address: your own server, a CRM's webhook, Zapier, Make, n8n, a form handler. The person's columns are
-// sent as JSON, as form fields, or written into the address itself through {{Column name}} placeholders.
+// Any web address: your own server, a CRM or email tool's webhook, Zapier, Make, n8n, a form handler. The person's
+// columns are sent as JSON, as form fields, or written into the address itself through {{Column name}} placeholders.
 //
 // A web address cannot tell us whether a person is already there, so every save counts as "added". Duplicates are
-// still caught before the request is made, by the extension's own history in this browser.
+// still caught before the request is made, by the extension's own history in this browser; a receiving side that
+// keeps one row per email address (most email tools do) catches the rest.
 import type { Row, SaveOutcome, WebAddressSetup } from '../shared/types';
 import { couldNotReach, failed, sitePattern, type Destination, type PersonToSave, type TestResult } from './destination';
 
 /** A response this long is cut before it is shown in an error message. */
 const LONGEST_ERROR_SHOWN = 200;
+
+/**
+ * Sent with the Test button's made-up person (and never with a real one), so a receiving side that knows it can check
+ * everything and save nothing (the README says so for people building one).
+ */
+export const TEST_HEADER = 'X-FB-Group-Intake-Test';
 
 /**
  * Fills the {{Column name}} placeholders of an address with the person's values, URL-encoded. A placeholder that
@@ -45,8 +52,9 @@ function columnsAsObject(row: Row): Record<string, string> {
 }
 
 /** The request for one person, built without sending it (so it can be tested and previewed). */
-export function buildRequest(setup: WebAddressSetup, row: Row): { address: string; init: RequestInit } {
-  const headers = parseHeaders(setup.headers);
+export function buildRequest(setup: WebAddressSetup, row: Row, isTest = false): { address: string; init: RequestInit } {
+  const ownHeaders = parseHeaders(setup.headers);
+  const headers = isTest ? { ...ownHeaders, [TEST_HEADER]: '1' } : ownHeaders;
   const filledAddress = fillAddress(setup.address.trim(), row);
   const columns = columnsAsObject(row);
 
@@ -85,10 +93,10 @@ function addQueryParameters(address: string, columns: Record<string, string>): s
   return url.toString();
 }
 
-async function send(setup: WebAddressSetup, row: Row): Promise<SaveOutcome> {
+async function send(setup: WebAddressSetup, row: Row, isTest: boolean): Promise<SaveOutcome> {
   let request: { address: string; init: RequestInit };
   try {
-    request = buildRequest(setup, row);
+    request = buildRequest(setup, row, isTest);
   } catch {
     return failed(`"${setup.address}" is not a web address.`);
   }
@@ -97,14 +105,40 @@ async function send(setup: WebAddressSetup, row: Row): Promise<SaveOutcome> {
   try {
     response = await fetch(request.address, request.init);
   } catch (error) {
-    return failed(couldNotReach(setup.label || 'the web address', error));
+    // The destination's own name is put in front of every message by the caller: not repeated here.
+    return failed(couldNotReach('the address', error));
   }
 
   if (response.ok) {
     return { status: 'added' };
   }
-  const answerText = (await response.text().catch(() => '')).slice(0, LONGEST_ERROR_SHOWN);
-  return failed(`${setup.label || 'The web address'} answered with error ${response.status}${answerText ? `: ${answerText}` : '.'}`);
+  const answerText = errorTextOf(await response.text().catch(() => '')).slice(0, LONGEST_ERROR_SHOWN);
+  return failed(`It answered with error ${response.status}${answerText ? `: ${answerText}` : '.'}`);
+}
+
+/** What a refusal says: its JSON `error` or `message` when it is JSON that has one, else its text as it came. */
+export function errorTextOf(answer: string): string {
+  try {
+    const parsed = JSON.parse(answer) as { error?: unknown; message?: unknown };
+    const said = typeof parsed.error === 'string' ? parsed.error : typeof parsed.message === 'string' ? parsed.message : null;
+    return said ?? answer.trim();
+  } catch {
+    return answer.trim();
+  }
+}
+
+/**
+ * Whether the address can be reached at all: https, or http on this computer (a developer's own server). The browser
+ * never lets an extension send people's details to any other plain http address.
+ */
+export function isReachableAddress(address: string): boolean {
+  try {
+    const url = new URL(address.replace(/\{\{[^{}]*\}\}/g, 'x'));
+    const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    return url.protocol === 'https:' || (url.protocol === 'http:' && isLocal);
+  } catch {
+    return false;
+  }
 }
 
 export const webAddress: Destination<WebAddressSetup> = {
@@ -115,8 +149,7 @@ export const webAddress: Destination<WebAddressSetup> = {
   },
 
   whatIsMissing(setup) {
-    const addressWithoutPlaceholders = setup.address.replace(/\{\{[^{}]*\}\}/g, 'x');
-    return sitePattern(addressWithoutPlaceholders) == null ? 'Enter the web address to send each person to. It starts with https://' : null;
+    return isReachableAddress(setup.address.trim()) ? null : 'Enter the web address to send each person to. It starts with https://';
   },
 
   sitesNeeded(setup) {
@@ -126,14 +159,15 @@ export const webAddress: Destination<WebAddressSetup> = {
   },
 
   save(setup, person: PersonToSave) {
-    return send(setup, person.row);
+    return send(setup, person.row, false);
   },
 
   async test(setup, _settings, sample): Promise<TestResult> {
-    // The test sends one made-up person (never a real member), so the receiving side can be checked end to end.
-    const outcome = await send(setup, sample.row);
+    // The test sends one made-up person (never a real member), marked with TEST_HEADER, so the receiving side can be
+    // checked end to end. A side that doesn't know the header saves it like anyone else.
+    const outcome = await send(setup, sample.row, true);
     return outcome.status === 'failed'
       ? { works: false, message: outcome.message }
-      : { works: true, message: `The address took a test person (${sample.email}). You can delete that entry on the other side.` };
+      : { works: true, message: `The address took a test person (${sample.email}). If it saved them, you can delete that entry on the other side.` };
   }
 };

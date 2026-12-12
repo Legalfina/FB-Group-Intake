@@ -1,4 +1,4 @@
-# Facebook Group Intake Tool
+# FB Group Intake
 
 A free, open source Chrome extension by [Legalfina](https://www.legalfina.com/en/tools/facebook-group-intake).
 
@@ -6,14 +6,13 @@ When people ask to join your Facebook group, they answer your membership questio
 they need, where they live. Copying those answers out by hand, one request at a time, does not last.
 This extension saves them first, then approves the person:
 
-- to a **Google Sheet** (one row per person),
-- to a **Legalfina Email Marketing list**,
-- to **any web address** (your CRM, Zapier, Make, n8n, your own server),
-- or to all of them at once.
+- to a **Google Sheet**: one row per person, added below the rows already there,
+- to **any web address**: your CRM or email tool's webhook, Zapier, Make, n8n, your own server,
+- or to both.
 
 A person is approved **only if every destination took them**. If anything fails, approving stops and the page says
 why. Nobody is saved twice: you choose the column that tells people apart (the email address, unless you say
-otherwise).
+otherwise), and a sheet never gets a second row for the same address.
 
 It is not affiliated with or endorsed by Meta. Facebook is a trademark of Meta Platforms, Inc.
 
@@ -29,13 +28,34 @@ It is not affiliated with or endorsed by Meta. Facebook is a trademark of Meta P
 Optional: **Approve by itself** (with conditions such as "Email is filled in"), **Decline by itself**, and a
 **practice run** that saves without approving so you can try a setup on real requests.
 
-Google Sheets can be connected three ways, compared in [docs/google-sheets.md](docs/google-sheets.md).
+## What it promises about your sheet
+
+- A person is always a **new row** below the last one. No row already in the sheet is ever written over.
+- Your own headings, column order, formulas and formatting stay as they are. A heading the sheet lacks is added
+  after your last one.
+- Nobody whose email (or the column you chose) is already in the sheet is added again.
+- Text people typed is saved as text: an answer starting with `=` is never run as a formula.
+
+Google Sheets can be reached two ways, compared in [docs/google-sheets.md](docs/google-sheets.md).
+
+## Sending people to your own server
+
+The "Any web address" destination sends each person as a JSON object (or form fields) named after your columns:
+
+```json
+{ "Name": "Jordan Sample", "Email": "jordan@example.com", "Case type": "Child custody" }
+```
+
+Any answer in the 200s counts as saved; anything else stops the approving and shows your answer's `error` (or
+`message`) to the person using the extension. The **Test** button sends one made-up person (`test@example.com`)
+with the header `X-FB-Group-Intake-Test: 1`: if your server sees it, check everything and save nothing. Extra
+headers (an `Authorization` key) are typed into the extension and kept in that browser only.
 
 ## Install it without the store
 
 It takes about two minutes and no coding.
 
-1. Download the newest `facebook-group-intake-tool-….zip` from the
+1. Download the newest `fb-group-intake-….zip` from the
    [Releases page](https://github.com/Legalfina/FB-Group-Intake/releases/latest) and unzip it.
 2. In Chrome (or Edge, or Brave) open `chrome://extensions` and switch on **Developer mode** (top right).
 3. Press **Load unpacked** and pick the unzipped folder.
@@ -72,11 +92,11 @@ npm run zip          # the zip the Chrome Web Store takes
 | --- | --- |
 | `src/facebook/` | Reading Facebook's page: finding request cards, their answers and their buttons. No class names, no styles: see [docs/reading-facebook.md](docs/reading-facebook.md). |
 | `src/destinations/` | One file per destination. Adding one is a small, self-contained job: [docs/adding-a-destination.md](docs/adding-a-destination.md). |
-| `src/background/` | The background worker. Saves a person to every destination and stops at the first failure. |
+| `src/background/` | The background worker. Saves one person at a time to every destination and stops at the first failure. |
 | `src/content/` | The script on Facebook: the banner, each card's button, the approving. |
 | `src/options/`, `src/popup/` | The settings page and the toolbar popup. |
 | `src/shared/` | The words everything shares (`types.ts`), columns, rules, storage. |
-| `google-apps-script/` | The script for the "Your own script" way of reaching a Google Sheet. |
+| `google-apps-script/` | The script for the "Your own sheet" way of reaching a Google Sheet. |
 | `test/` | Tests, and made-up copies of Facebook's markup (`test/fixtures`). |
 
 No secret of any kind lives in this repository, and none is needed to build or run it.

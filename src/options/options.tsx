@@ -96,7 +96,7 @@ function App(): JSX.Element | null {
         <a class="brand" href="#">
           <img src="icons/icon-128.png" alt="" />
           <span>
-            <span class="brand-name">Facebook Group Intake Tool</span>
+            <span class="brand-name">FB Group Intake</span>
             <span class="brand-by">Free, by Legalfina</span>
           </span>
         </a>

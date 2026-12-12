@@ -30,18 +30,18 @@ export function sameHeading(one: string, other: string): boolean {
 }
 
 /**
- * The sheet's heading row after making room for this person: the headings already there, in their order, followed
- * by any of ours the sheet lacks. An owner may reorder or add columns in the sheet; we only ever append.
+ * The headings to add to the sheet's first row for this person: ours that the sheet lacks, in our order. They go
+ * AFTER the sheet's last heading; the headings already there are never rewritten, moved or reformatted.
  */
-export function headingsAfterAdding(existingHeadings: string[], ourHeadings: string[]): string[] {
-  const merged = [...existingHeadings];
+export function headingsToAdd(existingHeadings: string[], ourHeadings: string[]): string[] {
+  const toAdd: string[] = [];
   for (const heading of ourHeadings) {
-    const isAlreadyThere = merged.some(existing => sameHeading(existing, heading));
+    const isAlreadyThere = [...existingHeadings, ...toAdd].some(existing => sameHeading(existing, heading));
     if (!isAlreadyThere && heading.trim().length > 0) {
-      merged.push(heading);
+      toAdd.push(heading);
     }
   }
-  return merged;
+  return toAdd;
 }
 
 /** The person's values placed under the sheet's headings: '' under a heading we have nothing for. */

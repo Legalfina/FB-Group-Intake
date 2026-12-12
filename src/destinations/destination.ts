@@ -6,7 +6,7 @@ import type { DestinationSetup, Row, SaveOutcome, Settings } from '../shared/typ
 export interface PersonToSave {
   /** Every saved column's value, in order. */
   row: Row;
-  /** The person's email address ('' when they gave none). Email lists need it; a sheet does not. */
+  /** The person's email address ('' when they gave none). The Test messages name it. */
   email: string;
   name: string;
   groupName: string;
@@ -16,16 +16,16 @@ export interface PersonToSave {
 
 export interface TestResult {
   works: boolean;
-  /** What to show the owner: what was reached ("Connected to the list Newsletter"), or what went wrong. */
+  /** What to show the owner: what was reached ("Connected to the sheet Members"), or what went wrong. */
   message: string;
-  /** Changes to keep on the setup after a good test (the list's name, a newly made sheet's address). */
+  /** Changes to keep on the setup after a good test. */
   remember?: Partial<DestinationSetup>;
 }
 
 export interface Destination<TSetup extends DestinationSetup = DestinationSetup> {
   kind: TSetup['kind'];
 
-  /** The name shown in messages and history ("Google Sheet", "Legalfina list: Newsletter"). */
+  /** The name shown in messages and history ("Google Sheet", "Our CRM"). */
   nameOf(setup: TSetup): string;
 
   /** What is still missing from the setup, in the owner's words, or null when it is ready to use. */

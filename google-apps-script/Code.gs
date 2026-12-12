@@ -1,12 +1,14 @@
 /**
- * Facebook Group Intake Tool: the Google Sheets script.
+ * FB Group Intake: the Google Sheets script.
  *
  * Paste this whole file into your sheet (Extensions → Apps Script), then Deploy → New deployment → Web app,
  * "Execute as: Me", "Who has access: Anyone". Copy the web app address it gives you into the extension.
  * Full steps with pictures: https://github.com/Legalfina/FB-Group-Intake/blob/main/docs/google-sheets.md
  *
  * What it does: the extension sends one person at a time; this script adds them as a new row of THIS spreadsheet,
- * under headings named after your columns. It runs in your own Google account. Nobody else sees the data.
+ * below the rows already there, under headings named after your columns. It never changes a cell that is already
+ * filled in, and never adds a person whose email (or chosen column) is already in the sheet. It runs in your own
+ * Google account. Nobody else sees the data.
  *
  * Keep the web app address to yourself: anyone who has it can add rows to this sheet (and nothing else).
  */
@@ -36,7 +38,7 @@ function doPost(request) {
 
 /** Opening the web app address in a browser shows this, so you can tell the deployment works. */
 function doGet() {
-  return answer({ ok: true, message: 'The Facebook Group Intake Tool script is deployed and waiting.' });
+  return answer({ ok: true, message: 'The FB Group Intake script is deployed and waiting.' });
 }
 
 /** The tab to write to: the one named in the extension, else the spreadsheet's first tab. */
@@ -70,6 +72,7 @@ function addPerson(tab, message) {
     }
   }
 
+  // appendRow writes a NEW row after the last one in use: no row already there is ever written over.
   var row = headings.map(function (heading) {
     return safeCellText(valueUnder(message, heading));
   });
@@ -77,25 +80,32 @@ function addPerson(tab, message) {
   return { ok: true, status: 'added' };
 }
 
-/** The sheet's heading row, with any of our headings it lacks added at its end. Your own columns are never moved. */
+/**
+ * The sheet's headings after making room for this person. Ours that the sheet lacks are written AFTER the last
+ * column in use; the cells already there are never written to, so your headings, formulas and formatting stay as
+ * they are. Only a brand-new, empty tab gets its heading row made bold and frozen.
+ */
 function headingsAfterAdding(tab, ourHeadings) {
   var lastColumn = tab.getLastColumn();
-  var existing = lastColumn > 0 ? tab.getRange(1, 1, 1, lastColumn).getValues()[0].map(String) : [];
-  var headings = existing.slice();
+  var existing = lastColumn > 0 ? tab.getRange(1, 1, 1, lastColumn).getDisplayValues()[0] : [];
+  var added = [];
 
   ourHeadings.forEach(function (heading) {
-    if (heading && positionOf(headings, heading) < 0) {
-      headings.push(heading);
+    var isAlreadyThere = positionOf(existing.concat(added), heading) >= 0;
+    if (heading && !isAlreadyThere) {
+      added.push(heading);
     }
   });
 
-  var hasNewHeadings = headings.length > existing.length;
-  if (hasNewHeadings) {
-    tab.getRange(1, 1, 1, headings.length).setValues([headings.map(safeCellText)]);
-    tab.getRange(1, 1, 1, headings.length).setFontWeight('bold');
-    tab.setFrozenRows(1);
+  if (added.length > 0) {
+    var wasEmpty = existing.length === 0 && tab.getLastRow() === 0;
+    tab.getRange(1, existing.length + 1, 1, added.length).setValues([added.map(safeCellText)]);
+    if (wasEmpty) {
+      tab.getRange(1, 1, 1, added.length).setFontWeight('bold');
+      tab.setFrozenRows(1);
+    }
   }
-  return headings;
+  return existing.concat(added);
 }
 
 /** Where a heading is in the row, ignoring capitals and the spaces around it. -1 when it is not there. */
@@ -122,7 +132,8 @@ function columnHolds(tab, columnPosition, value) {
     return false;
   }
   var wanted = String(value).trim().toLowerCase();
-  var cells = tab.getRange(2, columnPosition + 1, lastRow - 1, 1).getValues();
+  // As shown: a number or date compares as the text it displays.
+  var cells = tab.getRange(2, columnPosition + 1, lastRow - 1, 1).getDisplayValues();
   for (var row = 0; row < cells.length; row++) {
     if (String(cells[row][0]).trim().toLowerCase() === wanted) {
       return true;

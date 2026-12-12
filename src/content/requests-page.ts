@@ -26,14 +26,25 @@ export interface PageTimings {
 
 export const NORMAL_TIMINGS: PageTimings = { waitForMoreMs: 4000, confirmPressMs: 15_000, shortestPauseMs: 500, lookAgainEveryMs: 1500 };
 
-/** What became of one person in a run. A failure ends the run. */
+/** What became of one person. A failure ends the run. */
 type PersonResult = { ok: true } | { ok: false; message: string };
+
+/** A request card on the page right now, and who it is about. */
+interface CardOnPage {
+  card: HTMLElement;
+  request: MemberRequest;
+  personKey: string;
+}
 
 export class RequestsPage {
   readonly store = new Store<PageState>(startingPageState());
 
-  /** People already dealt with in this visit, so a card that stays on the page (left pending) is not tried twice. */
-  private readonly handledPeople = new Set<string>();
+  /**
+   * Everyone handled in this visit, by any run or by hand. Approving by itself only starts for someone NOT in here,
+   * so a person its rules left pending is not looked at again every second.
+   */
+  private readonly handledThisVisit = new Set<string>();
+
   private stopWatching: (() => void)[] = [];
   private stopAsked = false;
   private reloadTimer: number | undefined;
@@ -63,7 +74,7 @@ export class RequestsPage {
       () => pageWatcher.disconnect(),
       () => window.clearInterval(lookRegularly),
       () => window.clearTimeout(lookSoon),
-      () => window.clearTimeout(this.reloadTimer),
+      () => this.cancelPlannedReload(),
       stopFollowingStorage
     ];
   }
@@ -77,11 +88,28 @@ export class RequestsPage {
   }
 
   /** The cards on the page right now, each with the person it is about. */
-  cardsOnPage(): { card: HTMLElement; request: MemberRequest; personKey: string }[] {
+  cardsOnPage(): CardOnPage[] {
     return findRequestCards(document).map(card => {
       const request = readMemberRequest(card, location.href);
       return { card, request, personKey: personKeyOf(request) };
     });
+  }
+
+  /**
+   * True while one person is being saved and approved, by a run or by their own button. Only one at a time: two
+   * people handled at once could both be saved before either was checked against the other.
+   */
+  private get isBusy(): boolean {
+    return this.store.get().isBusy;
+  }
+
+  private setBusy(isBusy: boolean): void {
+    this.store.update({ isBusy });
+  }
+
+  /** A person's card as the page has it NOW: Facebook may have redrawn it since it was read. */
+  private liveCardOf(personKey: string): CardOnPage | undefined {
+    return this.cardsOnPage().find(candidate => candidate.personKey === personKey);
   }
 
   // ---- Following the page ---------------------------------------------------------------------------------------
@@ -108,7 +136,7 @@ export class RequestsPage {
     const cards = this.cardsOnPage();
     this.store.update({ requestsOnPage: cards.length, isDark: facebookIsDark(document) });
     void this.rememberNewQuestions(cards.map(({ request }) => request));
-    this.startByItselfIfAsked();
+    this.startByItselfIfAsked(cards);
   }
 
   /** A question the group asks that has no column yet gets one, so it shows up on the options page ready to use. */
@@ -130,55 +158,93 @@ export class RequestsPage {
     });
   }
 
-  private startByItselfIfAsked(): void {
+  private startByItselfIfAsked(cards: CardOnPage[]): void {
     const { group, run } = this.store.get();
     const isAsked = group != null && group.isOn && (group.automation.approvesByItself || group.automation.declinesByItself);
-    const isFree = run.kind === 'idle' || run.kind === 'finished';
-    const hasSomeoneNew = this.cardsOnPage().some(({ personKey }) => !this.handledPeople.has(personKey));
-
-    if (isAsked && isFree && hasSomeoneNew) {
-      void this.run({ isByItself: true });
+    const isFree = !this.isBusy && (run.kind === 'idle' || run.kind === 'finished');
+    const isPaused = this.store.get().isByItselfPaused;
+    if (!isAsked || !isFree || isPaused) {
+      return;
     }
-    if (isAsked && isFree && !hasSomeoneNew) {
+
+    const hasSomeoneNew = cards.some(({ personKey }) => !this.handledThisVisit.has(personKey));
+    if (hasSomeoneNew) {
+      void this.run({ isByItself: true });
+    } else {
       this.reloadLaterForNewRequests(group.automation.checkEveryMinutes);
     }
   }
 
-  /** While approving by itself with nothing left to do, the page is reloaded now and then to pick up new requests. */
+  /**
+   * While approving by itself with nothing left to do, the page is reloaded now and then to pick up new requests.
+   * Never in the middle of a run: the reload is put off until the page is free again.
+   */
   private reloadLaterForNewRequests(everyMinutes: number): void {
     const isAlreadyPlanned = this.reloadTimer !== undefined;
     if (everyMinutes <= 0 || isAlreadyPlanned) {
       return;
     }
-    this.reloadTimer = window.setTimeout(() => location.reload(), everyMinutes * 60_000);
+    this.reloadTimer = window.setTimeout(() => {
+      this.reloadTimer = undefined;
+      if (!this.isBusy) {
+        location.reload();
+      }
+    }, everyMinutes * 60_000);
+  }
+
+  private cancelPlannedReload(): void {
+    window.clearTimeout(this.reloadTimer);
+    this.reloadTimer = undefined;
   }
 
   // ---- Saving and approving -------------------------------------------------------------------------------------
 
-  /** Saves and approves everyone on the page, loading more as it goes, until nobody is left or something fails. */
+  /**
+   * Saves and approves everyone on the page, loading more as it goes, until nobody is left or something fails.
+   *
+   * A run started by hand looks at everyone still on the page, including people approving by itself left pending
+   * earlier. A run by itself looks only at people it has not seen this visit.
+   */
   async run(options: { isByItself: boolean }): Promise<void> {
-    if (this.store.get().run.kind === 'running') {
+    if (this.isBusy) {
       return;
+    }
+    this.setBusy(true);
+    this.cancelPlannedReload();
+    // A run started by hand ("Save & approve all", "Try again") is the owner looking: approving by itself may go on.
+    if (!options.isByItself) {
+      this.store.update({ isByItselfPaused: false });
     }
     this.stopAsked = false;
     this.store.update({ run: { kind: 'running', isByItself: options.isByItself }, tally: emptyTally() });
 
-    while (!this.stopAsked) {
-      const next = await this.nextPersonToHandle();
-      if (!next) {
-        break;
+    // Who this run has handled, so nobody is handled twice in one run (a practice run leaves everyone on the page).
+    const handledThisRun = new Set<string>();
+    const isWaiting = (personKey: string): boolean => {
+      const isNewToThisRun = !handledThisRun.has(personKey);
+      const isNewToByItself = !options.isByItself || !this.handledThisVisit.has(personKey);
+      return isNewToThisRun && isNewToByItself;
+    };
+
+    try {
+      while (!this.stopAsked) {
+        const next = await this.nextPersonToHandle(isWaiting);
+        if (!next) {
+          break;
+        }
+        handledThisRun.add(next.personKey);
+        const result = await this.handlePerson(next.request, next.personKey, options.isByItself);
+        if (!result.ok) {
+          // Stop at the first failure: nobody after this person is saved or approved until the owner has looked.
+          this.store.update({ run: { kind: 'stopped', message: result.message }, isByItselfPaused: true });
+          return;
+        }
+        await this.pauseBetweenPeople();
       }
-      const result = await this.handlePerson(next.card, next.request, next.personKey, options.isByItself);
-      if (!result.ok) {
-        // Stop at the first failure: nobody after this person is saved or approved until the owner has looked.
-        // The person is forgotten again, so "Try again" starts with them.
-        this.handledPeople.delete(next.personKey);
-        this.store.update({ run: { kind: 'stopped', message: result.message } });
-        return;
-      }
-      await this.pauseBetweenPeople();
+      this.store.update({ run: { kind: 'finished' } });
+    } finally {
+      this.setBusy(false);
     }
-    this.store.update({ run: { kind: 'finished' } });
   }
 
   /** Stops after the person being handled right now. */
@@ -191,24 +257,25 @@ export class RequestsPage {
     this.store.update({ run: { kind: 'idle' } });
   }
 
-  /** One card's own "Save & approve" button. */
+  /** One card's own "Save & approve" button. Does nothing while anyone else is being handled. */
   async handleOne(personKey: string): Promise<void> {
-    const match = this.cardsOnPage().find(candidate => candidate.personKey === personKey);
-    const isBusy = this.store.get().run.kind === 'running';
-    if (!match || isBusy) {
+    const match = this.liveCardOf(personKey);
+    if (!match || this.isBusy) {
       return;
     }
-    const result = await this.handlePerson(match.card, match.request, personKey, false);
-    if (!result.ok) {
-      this.handledPeople.delete(personKey);
-      this.store.update({ run: { kind: 'stopped', message: result.message } });
+    this.setBusy(true);
+    try {
+      const result = await this.handlePerson(match.request, personKey, false);
+      if (!result.ok) {
+        this.store.update({ run: { kind: 'stopped', message: result.message } });
+      }
+    } finally {
+      this.setBusy(false);
     }
   }
 
-  private async nextPersonToHandle(): Promise<{ card: HTMLElement; request: MemberRequest; personKey: string } | null> {
-    const isNew = (candidate: { personKey: string }): boolean => !this.handledPeople.has(candidate.personKey);
-
-    const waiting = this.cardsOnPage().find(isNew);
+  private async nextPersonToHandle(isWaiting: (personKey: string) => boolean): Promise<CardOnPage | null> {
+    const waiting = this.cardsOnPage().find(candidate => isWaiting(candidate.personKey));
     if (waiting) {
       return waiting;
     }
@@ -218,7 +285,7 @@ export class RequestsPage {
     const giveUpAt = Date.now() + this.timings.waitForMoreMs;
     while (Date.now() < giveUpAt && !this.stopAsked) {
       await wait(Math.min(400, this.timings.waitForMoreMs));
-      const loaded = this.cardsOnPage().find(isNew);
+      const loaded = this.cardsOnPage().find(candidate => isWaiting(candidate.personKey));
       if (loaded) {
         return loaded;
       }
@@ -226,12 +293,12 @@ export class RequestsPage {
     return null;
   }
 
-  private async handlePerson(card: HTMLElement, request: MemberRequest, personKey: string, isByItself: boolean): Promise<PersonResult> {
+  private async handlePerson(request: MemberRequest, personKey: string, isByItself: boolean): Promise<PersonResult> {
     const group = this.store.get().group;
     if (!group) {
       return { ok: false, message: 'This group is not set up yet.' };
     }
-    this.handledPeople.add(personKey);
+    this.handledThisVisit.add(personKey);
 
     // By itself, the group's rules decide. A run the owner started by hand approves everyone who can be saved.
     if (isByItself) {
@@ -241,7 +308,7 @@ export class RequestsPage {
         return { ok: true };
       }
       if (verdict === 'decline') {
-        return this.decline(card, personKey, group);
+        return this.decline(personKey, group);
       }
     }
 
@@ -251,12 +318,11 @@ export class RequestsPage {
     switch (answer.status) {
       case 'saved':
       case 'savedBefore':
-        return this.approve(card, personKey, group, answer.historyId);
+        return this.approve(personKey, group, answer.historyId);
       case 'missingValue':
-        return this.handleMissingValue(card, personKey, group, answer.columnName);
+        return this.handleMissingValue(personKey, group, answer.columnName);
       case 'failed':
-        this.note(personKey, { kind: 'failed', message: answer.message });
-        return { ok: false, message: `${request.name || 'A person'} was not saved, so they were not approved. ${answer.message}` };
+        return this.fail(personKey, `${request.name || 'A person'} was not saved, so they were not approved. ${answer.message}`, answer.message);
     }
   }
 
@@ -270,30 +336,30 @@ export class RequestsPage {
     }
   }
 
-  private async handleMissingValue(card: HTMLElement, personKey: string, group: GroupSetup, columnName: string): Promise<PersonResult> {
+  private async handleMissingValue(personKey: string, group: GroupSetup, columnName: string): Promise<PersonResult> {
     if (group.whenMissing === 'approveWithoutSaving') {
-      return this.approve(card, personKey, group, null);
+      return this.approve(personKey, group, null);
     }
     this.note(personKey, { kind: 'leftPending', reason: `No ${columnName.toLowerCase()} given, so nothing was saved.` }, 'leftPending');
     return { ok: true };
   }
 
-  private async approve(card: HTMLElement, personKey: string, group: GroupSetup, historyId: string | null): Promise<PersonResult> {
+  private async approve(personKey: string, group: GroupSetup, historyId: string | null): Promise<PersonResult> {
     if (group.isPracticeRun) {
       this.note(personKey, { kind: 'savedOnly' }, 'savedOnly');
       return { ok: true };
     }
 
-    const buttons = findActionButtons(card);
+    // The card read before saving may have been redrawn while the person was saved: press the button that is on
+    // the page now, never a stale copy (pressing that does nothing, and its leaving the page would look like success).
+    const buttons = this.liveButtonsOf(personKey);
     if (!buttons) {
-      this.note(personKey, { kind: 'failed', message: 'The Approve button could not be found.' });
-      return { ok: false, message: 'The person was saved, but their Approve button could not be found on the page. Approve them by hand, then try again.' };
+      return this.fail(personKey, 'The person was saved, but their Approve button could not be found on the page. Approve them by hand, then try again.', 'The Approve button could not be found.');
     }
 
-    const wasApproved = await pressAndConfirm(buttons.approve, this.timings.confirmPressMs);
+    const wasApproved = await pressAndConfirm(buttons.approve, this.timings.confirmPressMs, () => this.isStillPending(personKey));
     if (!wasApproved) {
-      this.note(personKey, { kind: 'failed', message: 'Facebook did not confirm the approval.' });
-      return { ok: false, message: 'The person was saved, but Facebook did not confirm the approval. Check the page, then try again.' };
+      return this.fail(personKey, 'The person was saved, but Facebook did not confirm the approval. Check the page, then try again.', 'Facebook did not confirm the approval.');
     }
 
     if (historyId) {
@@ -303,19 +369,38 @@ export class RequestsPage {
     return { ok: true };
   }
 
-  private async decline(card: HTMLElement, personKey: string, group: GroupSetup): Promise<PersonResult> {
+  private async decline(personKey: string, group: GroupSetup): Promise<PersonResult> {
     if (group.isPracticeRun) {
       this.note(personKey, { kind: 'leftPending', reason: 'Practice run: would have been declined.' }, 'leftPending');
       return { ok: true };
     }
-    const buttons = findActionButtons(card);
-    const wasDeclined = buttons?.decline ? await pressAndConfirm(buttons.decline, this.timings.confirmPressMs) : false;
+    const declineButton = this.liveButtonsOf(personKey)?.decline;
+    const wasDeclined = declineButton ? await pressAndConfirm(declineButton, this.timings.confirmPressMs, () => this.isStillPending(personKey)) : false;
     if (!wasDeclined) {
-      this.note(personKey, { kind: 'failed', message: 'Facebook did not confirm the decline.' });
-      return { ok: false, message: 'Facebook did not confirm a decline. Check the page, then try again.' };
+      return this.fail(personKey, 'Facebook did not confirm a decline. Check the page, then try again.', 'Facebook did not confirm the decline.');
     }
     this.note(personKey, { kind: 'declined' }, 'declined');
     return { ok: true };
+  }
+
+  private liveButtonsOf(personKey: string): ReturnType<typeof findActionButtons> {
+    const live = this.liveCardOf(personKey);
+    return live ? findActionButtons(live.card) : null;
+  }
+
+  /** Whether the person still has a request card with Approve and Decline: what "not approved yet" looks like. */
+  private isStillPending(personKey: string): boolean {
+    return this.liveCardOf(personKey) != null;
+  }
+
+  /**
+   * A failure: noted on the person's card, and the person forgotten again, so the next run (or "Try again")
+   * starts with them.
+   */
+  private fail(personKey: string, runMessage: string, cardMessage: string): PersonResult {
+    this.handledThisVisit.delete(personKey);
+    this.note(personKey, { kind: 'failed', message: cardMessage });
+    return { ok: false, message: runMessage };
   }
 
   /** Writes a note on a person's card and, when given, counts them in the run's tally. */

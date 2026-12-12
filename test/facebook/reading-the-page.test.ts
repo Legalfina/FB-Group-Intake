@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { findActionButtons } from '../../src/facebook/action-buttons';
 import { facebookIsDark, groupNameFromTitle, memberRequestsPageOf } from '../../src/facebook/page-info';
+import { pressAndConfirm } from '../../src/facebook/press-button';
 import { readMemberRequest } from '../../src/facebook/read-request';
 import { findRequestCards } from '../../src/facebook/request-cards';
 import { GROUP_PAGE_URL, loadPage } from '../support/fixtures';
@@ -57,6 +58,42 @@ describe('the 2026 desktop layout', () => {
     const buttons = findActionButtons(firstCard!);
     expect(buttons?.approve.getAttribute('aria-label')).toBe('Approve Jordan Sample');
     expect(buttons?.decline?.getAttribute('aria-label')).toBe('Decline Jordan Sample');
+  });
+});
+
+describe('a name that contains a button word', () => {
+  it('never takes the Approve button for Decline', () => {
+    loadPage('member-requests-2026.html');
+    // "Tolak" is Indonesian for "decline": the Approve button's label now ends in a decline word.
+    const card = findRequestCards(document)[0]!;
+    for (const element of Array.from(card.querySelectorAll('[aria-label]'))) {
+      element.setAttribute('aria-label', (element.getAttribute('aria-label') ?? '').replace('Jordan Sample', 'Rafael Tolak'));
+    }
+    const buttons = findActionButtons(card);
+    expect(buttons?.approve.getAttribute('aria-label')).toBe('Approve Rafael Tolak');
+    expect(buttons?.decline?.getAttribute('aria-label')).toBe('Decline Rafael Tolak');
+  });
+});
+
+describe('pressing a button', () => {
+  // jsdom has no layout, so it has no scrolling either.
+  Element.prototype.scrollIntoView = () => undefined;
+
+  it('still sees a done approval when the first look comes after the deadline (a hidden tab holds timers back)', async () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    let isPending = true;
+    button.addEventListener('click', () => {
+      isPending = false;
+      button.remove();
+    });
+    // A deadline of 0: the only look happens after it, as in a throttled background tab.
+    expect(await pressAndConfirm(button, 0, () => isPending)).toBe(true);
+  });
+
+  it('refuses to press a button that is no longer on the page', async () => {
+    const detached = document.createElement('button');
+    expect(await pressAndConfirm(detached, 0, () => true)).toBe(false);
   });
 });
 

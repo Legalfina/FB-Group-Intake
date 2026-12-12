@@ -1,9 +1,8 @@
-// The Google Sheet card: the owner picks one of three ways to reach their sheet, and the card walks them through it.
+// The Google Sheet card: the owner picks one of two ways to reach their sheet, and the card walks them through it.
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import appsScriptCode from '../../google-apps-script/Code.gs';
 import { googleSignInSites, loadGoogleAccount, signInWithGoogle, signOutOfGoogle, type GoogleAccount } from '../destinations/google-sheet/google-account';
-import { helperGoogleAddress, shareLinkSites } from '../destinations/google-sheet/share-link';
 import { makeNewSheet } from '../destinations/google-sheet/signed-in';
 import { onStorageChange } from '../shared/storage';
 import type { GoogleSheetMethod, GoogleSheetSetup, GroupSetup, Settings } from '../shared/types';
@@ -19,65 +18,9 @@ interface FieldsProps {
 }
 
 const METHODS: { value: GoogleSheetMethod; title: string; tag: string; lead: string }[] = [
-  { value: 'shareLink', title: 'Share a link', tag: 'Quickest', lead: 'Share your sheet as an editor link and paste it here.' },
-  { value: 'signIn', title: 'Sign in with Google', tag: 'One click', lead: 'We make a new, private sheet in your Google Drive.' },
-  { value: 'appsScript', title: 'Your own script', tag: 'Most private', lead: 'Paste a small script into your sheet. Nothing passes through anyone else.' }
+  { value: 'appsScript', title: 'Your own sheet', tag: 'Any sheet', lead: 'Paste a small script into a sheet you already have. Nothing passes through anyone else.' },
+  { value: 'signIn', title: 'Sign in with Google', tag: 'One click', lead: 'The extension makes a new, private sheet in your Google Drive.' }
 ];
-
-function SheetLinkField({ setup, change }: Pick<FieldsProps, 'setup' | 'change'>): JSX.Element {
-  return (
-    <Field label="Your sheet's link">
-      <TextBox
-        value={setup.sheetAddress}
-        kind="url"
-        isWide
-        placeholder="https://docs.google.com/spreadsheets/d/…"
-        onChange={sheetAddress => change(stored => (stored.sheetAddress = sheetAddress.trim()))}
-      />
-    </Field>
-  );
-}
-
-function ShareLinkSteps({ settings, setup, change }: FieldsProps): JSX.Element {
-  const [shareWith, setShareWith] = useState('');
-
-  // The helper's own Google address, for owners who would rather share with it than with everyone holding the link.
-  // It can only be asked once the browser may reach the helper, which the first Test grants.
-  useEffect(() => {
-    const ask = async (): Promise<void> => {
-      const mayReachHelper = await chrome.permissions.contains({ origins: shareLinkSites(settings) });
-      if (mayReachHelper) {
-        setShareWith(await helperGoogleAddress(settings));
-      }
-    };
-    void ask();
-  }, [settings.helperSiteAddress]);
-
-  return (
-    <>
-      <ol class="steps">
-        <li>
-          Open your Google Sheet and press <strong>Share</strong>.
-        </li>
-        <li>
-          Under General access choose <strong>Anyone with the link</strong> and set it to <strong>Editor</strong>
-          {shareWith ? (
-            <>
-              . Or keep it restricted and add <code>{shareWith}</code> as an Editor
-            </>
-          ) : null}
-          .
-        </li>
-        <li>Copy the link, paste it below and press Test.</li>
-      </ol>
-      <SheetLinkField setup={setup} change={change} />
-      <p class="hint">
-        Google only lets a signed-in account write to a sheet, so each row is passed to your sheet by a small helper on Legalfina's site,
-        which keeps nothing. If you would rather nothing passes through us, use "Your own script".
-      </p>
-    </>
-  );
-}
 
 function SignInSteps({ group, settings, setup, change }: FieldsProps): JSX.Element {
   const [account, setAccount] = useState<GoogleAccount | null>(null);
@@ -92,7 +35,7 @@ function SignInSteps({ group, settings, setup, change }: FieldsProps): JSX.Eleme
   const signIn = async (): Promise<void> => {
     setProblem('');
     // Asked first, straight from the click: the browser only shows its permission prompt in answer to one.
-    const isAllowed = await chrome.permissions.request({ origins: googleSignInSites(settings) });
+    const isAllowed = await chrome.permissions.request({ origins: googleSignInSites(settings) }).catch(() => false);
     if (!isAllowed) {
       setProblem('The browser was not allowed to reach Google Sheets. Press the button again and choose Allow.');
       return;
@@ -222,7 +165,6 @@ export function GoogleSheetFields(props: FieldsProps): JSX.Element {
         ))}
       </div>
 
-      {setup.method === 'shareLink' ? <ShareLinkSteps {...props} /> : null}
       {setup.method === 'signIn' ? <SignInSteps {...props} /> : null}
       {setup.method === 'appsScript' ? <AppsScriptSteps {...props} /> : null}
 
@@ -230,8 +172,8 @@ export function GoogleSheetFields(props: FieldsProps): JSX.Element {
         <TextBox value={setup.tabName} placeholder="Sheet1" onChange={tabName => change(stored => (stored.tabName = tabName.trim()))} />
       </Field>
       <p class="hint">
-        The first row holds the column names. Columns you add or move in the sheet are left alone; a person whose duplicate check value is
-        already in the sheet is not added again.
+        Each person is a new row below the last one: rows, headings and formulas already in the sheet are never changed. A person whose
+        duplicate check value is already in the sheet is not added again.
       </p>
     </>
   );

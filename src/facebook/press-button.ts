@@ -3,32 +3,31 @@ const CHECK_EVERY_MS = 250;
 /**
  * Presses a card's Approve or Decline button and waits until Facebook has acted on it.
  *
- * Facebook answers a press by removing the card, or by swapping its buttons for a note ("Approved"). Either way
- * the pressed button leaves the page, and that is what counts as done. A button that is still there after the
- * wait means the press did not go through (Facebook showed an error, or asked something first).
+ * Done means the person no longer has a request card with Approve and Decline on the page (`isStillPending` says
+ * so): Facebook takes the card away, or swaps its buttons for a note. The button leaving the page is NOT enough on
+ * its own, because Facebook also redraws a card that is still pending (after an error, or for no reason at all).
  *
- * @param timeoutMs  how long Facebook gets to take the person off the list
+ * @param timeoutMs       how long Facebook gets to act on the press
+ * @param isStillPending  asks the live page whether the person is still waiting to be approved
  */
-export async function pressAndConfirm(button: HTMLElement, timeoutMs: number): Promise<boolean> {
+export async function pressAndConfirm(button: HTMLElement, timeoutMs: number, isStillPending: () => boolean): Promise<boolean> {
+  // A button no longer on the page belongs to a card Facebook has redrawn: pressing it would do nothing.
+  if (!button.isConnected) {
+    return false;
+  }
   button.scrollIntoView({ block: 'center', behavior: 'auto' });
   button.click();
 
+  // Looked at once more after the deadline, because a hidden tab's timers can be held back far longer than asked:
+  // the first look may come after the deadline has passed.
   const giveUpAt = Date.now() + timeoutMs;
-  while (Date.now() < giveUpAt) {
+  do {
     await wait(Math.min(CHECK_EVERY_MS, timeoutMs));
-    const isGone = !button.isConnected;
-    if (isGone) {
+    if (!isStillPending()) {
       return true;
     }
-  }
-
-  // Still on the page after the whole wait. A button Facebook switched off was taken (the card is only slow to
-  // leave); one that can still be pressed was not.
-  return isSwitchedOff(button);
-}
-
-function isSwitchedOff(button: HTMLElement): boolean {
-  return button.getAttribute('aria-disabled') === 'true' || button.hasAttribute('disabled');
+  } while (Date.now() < giveUpAt);
+  return !isStillPending();
 }
 
 export function wait(milliseconds: number): Promise<void> {

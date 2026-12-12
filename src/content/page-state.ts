@@ -35,6 +35,13 @@ export interface PageState {
   tally: Tally;
   /** Whether Facebook is in dark mode: our own pieces follow it. */
   isDark: boolean;
+  /** Someone is being saved and approved right now (by a run or their own button): nobody else can start. */
+  isBusy: boolean;
+  /**
+   * Approving by itself stopped at a failure and waits for the owner: it starts again only after "Try again" (or a
+   * reload), never by itself, so a failure that keeps failing is not retried every time the banner is closed.
+   */
+  isByItselfPaused: boolean;
   /** Notes by person (see personKeyOf in requests-page.ts). */
   cardNotes: Map<string, CardNote>;
 }
@@ -44,7 +51,16 @@ export function emptyTally(): Tally {
 }
 
 export function startingPageState(): PageState {
-  return { group: null, requestsOnPage: 0, run: { kind: 'idle' }, tally: emptyTally(), isDark: false, cardNotes: new Map() };
+  return {
+    group: null,
+    requestsOnPage: 0,
+    run: { kind: 'idle' },
+    tally: emptyTally(),
+    isDark: false,
+    isBusy: false,
+    isByItselfPaused: false,
+    cardNotes: new Map()
+  };
 }
 
 type Listener = () => void;

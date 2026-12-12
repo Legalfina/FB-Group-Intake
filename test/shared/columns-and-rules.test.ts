@@ -74,6 +74,14 @@ describe('columns', () => {
     ]);
   });
 
+  it('never gives a question the name of a column that exists', () => {
+    const group = newGroupSetup('1', 'Sample Group');
+    const columns = withColumnsForNewQuestions(group.columns, ['Email', 'email?']);
+    const names = columns.map(column => column.name);
+    // "Email" and "email?" are the same question; it gets a name of its own beside the Email column.
+    expect(names.filter(name => name.toLowerCase().startsWith('email'))).toEqual(['Email', 'Email (answer)']);
+  });
+
   it('leaves out columns that are switched off', () => {
     const group = groupWithQuestions();
     group.columns.find(column => column.id === 'profile')!.isSaved = false;

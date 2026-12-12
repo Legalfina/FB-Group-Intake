@@ -521,6 +521,11 @@ textarea.text-box {
   font-weight: 650;
 }
 
+.switch.is-locked {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .switch-words:empty {
   display: none;
 }

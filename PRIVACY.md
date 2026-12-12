@@ -1,8 +1,8 @@
-# Privacy policy: Facebook Group Intake Tool
+# Privacy policy: FB Group Intake
 
-Last updated: December 12, 2026
+Last updated: December 12, 2026 (version 1.1)
 
-The Facebook Group Intake Tool is a Chrome extension made by Legalfina. It helps the admins of a Facebook group
+FB Group Intake is a Chrome extension made by Legalfina. It helps the admins of a Facebook group
 save the answers people give when they ask to join. This page says exactly what it does with that information.
 
 ## The short version
@@ -23,18 +23,15 @@ any other site.
 
 **To the destinations you set up, when you approve a person, and nowhere else:**
 
-- **A Google Sheet through "Your own script" or "Sign in with Google":** straight from your browser to Google.
-  Legalfina never sees it.
-- **A Google Sheet through "Share a link":** Google only lets a signed-in account write to a sheet, so each row
-  passes through a helper on Legalfina's servers on its way to your sheet. The helper writes the row and keeps
-  nothing: no copy, no log of its contents.
-- **A Legalfina Email Marketing list:** the person is added to the list you chose, in your Legalfina account,
-  under [Legalfina's privacy policy](https://www.legalfina.com/en/privacy-policy).
+- **A Google Sheet through "Your own sheet":** straight from your browser to the script in your own sheet.
+- **A Google Sheet through "Sign in with Google":** straight from your browser to Google, with your own sign-in.
 - **Any web address:** straight from your browser to the address you typed.
+
+Legalfina never receives a person's answers through the extension.
 
 ## What is kept in your browser
 
-- Your setup: your groups, columns, destinations and rules. Connection keys and web addresses you enter are stored
+- Your setup: your groups, columns, destinations and rules. Web addresses and any headers (keys) you enter are stored
   in this browser only.
 - A history of the people you saved, so the History page and the duplicate check work. You can switch the history
   off (only the value the duplicate check needs is then kept), clear it, or export it, at any time.
@@ -47,7 +44,7 @@ Removing the extension deletes all of it.
 
 Google's sign-in needs a secret that cannot live inside an open source extension, so the sign-in itself is
 completed by a helper on Legalfina's servers, which passes the sign-in tokens to your browser and stores nothing.
-After that, the extension talks to Google directly.
+After that, the extension talks to Google directly. This is the only thing the extension ever sends to Legalfina.
 
 ## Your responsibilities as a group admin
 

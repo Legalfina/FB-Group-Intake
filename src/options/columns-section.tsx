@@ -1,6 +1,7 @@
 // Step 1 of a group's setup: which values are saved for each person, what each is called, and which one tells two
 // people apart.
 import type { JSX } from 'preact';
+import { isNameTaken } from '../shared/columns';
 import type { Column, ColumnSource, GroupSetup, WhenMissing } from '../shared/types';
 import { Switch, TextBox } from './controls';
 import { changeGroup, newId } from './use-settings';
@@ -68,14 +69,35 @@ function ColumnRow(props: { group: GroupSetup; column: Column; isFirst: boolean;
     });
 
   const isTheDuplicateCheck = group.duplicateCheckColumnId === column.id;
+
+  /** Refused (false) when empty or another column already has the name: two columns would land in one sheet column. */
+  const rename = (name: string): boolean => {
+    const trimmed = name.trim();
+    const otherNames = group.columns.filter(other => other.id !== column.id).map(other => other.name);
+    if (trimmed.length === 0) {
+      return false;
+    }
+    if (isNameTaken(trimmed, otherNames)) {
+      window.alert(`Another column is already called "${trimmed}". Pick a different name.`);
+      return false;
+    }
+    change(stored => (stored.name = trimmed));
+    return true;
+  };
   // The starting columns and the group's questions stay (switched off when unwanted); only hand-added ones go.
   const wasAddedByHand = column.id.startsWith('added-');
 
   return (
-    <li class={column.isSaved ? 'column-row' : 'column-row is-off'}>
-      <Switch isOn={column.isSaved} label="" onChange={isSaved => change(stored => (stored.isSaved = isSaved))} />
+    <li class={column.isSaved || isTheDuplicateCheck ? 'column-row' : 'column-row is-off'}>
+      <Switch
+        isOn={column.isSaved || isTheDuplicateCheck}
+        label=""
+        isLocked={isTheDuplicateCheck}
+        lockedWhy="Always saved: it is how duplicates are spotted."
+        onChange={isSaved => change(stored => (stored.isSaved = isSaved))}
+      />
       <div class="column-words">
-        <TextBox value={column.name} label="Column name" onChange={name => change(stored => (stored.name = name.trim() || stored.name))} />
+        <TextBox value={column.name} label="Column name" onChange={name => rename(name)} />
         <span class="hint">{sourceWords(column.source)}</span>
         {column.source.kind === 'fixedText' ? (
           <TextBox
@@ -228,6 +250,13 @@ export function ColumnsSection({ group }: { group: GroupSetup }): JSX.Element {
           <option value="">(do not check)</option>
         </select>
       </div>
+
+      {group.duplicateCheckColumnId ? (
+        <p class="hint">
+          This column is always saved, and a sheet checks it for repeats. If you rename it later, your sheet gets a new column
+          under the new name, and earlier rows are no longer checked against it.
+        </p>
+      ) : null}
 
       {group.duplicateCheckColumnId ? (
         <fieldset class="choices">

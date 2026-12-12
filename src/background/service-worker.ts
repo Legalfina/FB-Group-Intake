@@ -9,12 +9,25 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendAnswer) => 
   return true;
 });
 
+/**
+ * Whatever reads and writes the history goes through here, one at a time, even when two tabs ask at once: two saves
+ * of the same person side by side would each find no earlier save and both send them; two history writes side by
+ * side would each drop the other's entry.
+ */
+let lastInLine: Promise<unknown> = Promise.resolve();
+
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const result = lastInLine.then(work, work);
+  lastInLine = result.catch(() => undefined);
+  return result;
+}
+
 async function answer(message: Message): Promise<unknown> {
   switch (message.type) {
     case 'savePerson':
-      return savePerson(message.groupKey, message.request);
+      return oneAtATime(() => savePerson(message.groupKey, message.request));
     case 'markApproved':
-      return markApproved(message.historyId);
+      return oneAtATime(() => markApproved(message.historyId));
     case 'openOptions':
       return openOptions(message.groupKey);
   }

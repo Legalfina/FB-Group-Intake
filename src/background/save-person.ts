@@ -44,6 +44,9 @@ export async function savePerson(groupKey: string, request: MemberRequest, hasAc
   }
 
   const person = personToSave(group, request, context);
+  if (person.row.length === 0) {
+    return { status: 'failed', message: 'Every column is switched off. Open the settings and switch on what to save.', results: [] };
+  }
   const results = await saveToEach(destinations, person, settings, hasAccess);
   const failure = results.find(result => result.outcome.status === 'failed');
 

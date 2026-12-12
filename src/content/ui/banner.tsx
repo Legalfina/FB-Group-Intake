@@ -138,9 +138,14 @@ export function Banner({ state, actions, markAddress }: BannerProps): JSX.Elemen
         <div class="title">
           {requestsOnPage === 0 ? 'No member requests right now' : `${people(requestsOnPage)} waiting on this page`}
           {practiceChip}
-          {isApprovingByItself ? <span class="chip">Approving by itself</span> : null}
+          {isApprovingByItself && !state.isByItselfPaused ? <span class="chip">Approving by itself</span> : null}
+          {isApprovingByItself && state.isByItselfPaused ? <span class="chip">Paused after a failure</span> : null}
         </div>
-        <div class="detail">Each person is saved first and approved only if that worked.</div>
+        <div class="detail">
+          {isApprovingByItself && state.isByItselfPaused
+            ? 'Approving by itself waits until you press Save & approve all.'
+            : 'Each person is saved first and approved only if that worked.'}
+        </div>
       </div>
       <div class="actions">
         <button type="button" class="primary" disabled={requestsOnPage === 0} onClick={actions.saveAndApproveAll}>

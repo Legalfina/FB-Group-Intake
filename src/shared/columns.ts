@@ -51,9 +51,12 @@ export function valueOf(source: ColumnSource, request: MemberRequest, context: S
   }
 }
 
-/** The whole row a destination receives: every saved column, in the group's order. */
+/**
+ * The whole row a destination receives: every saved column, in the group's order. The duplicate check's column is
+ * always in it, switched on or not: a sheet can only spot a duplicate in a column it was sent.
+ */
 export function buildRow(group: GroupSetup, request: MemberRequest, context: SavingContext): Row {
-  const savedColumns = group.columns.filter(column => column.isSaved);
+  const savedColumns = group.columns.filter(column => column.isSaved || column.id === group.duplicateCheckColumnId);
   return savedColumns.map(column => ({
     columnId: column.id,
     name: column.name,
@@ -124,9 +127,10 @@ export function withColumnsForNewQuestions(columns: Column[], questions: string[
       continue;
     }
     knownQuestions.add(key);
+    const takenNames = [...columns, ...added].map(column => column.name);
     added.push({
       id: `answer-${shortHash(key)}`,
-      name: question,
+      name: nameNotTaken(question, takenNames),
       source: { kind: 'answer', question },
       // The Email column already carries the address, cleaned up: the raw answer to "What is your email?" would
       // only repeat it, so that question's own column starts switched off.
@@ -142,6 +146,27 @@ export function withColumnsForNewQuestions(columns: Column[], questions: string[
   const emailAt = columns.findIndex(column => column.source.kind === 'email');
   const insertAfter = lastQuestionAt >= 0 ? lastQuestionAt : emailAt >= 0 ? emailAt : columns.length - 1;
   return [...columns.slice(0, insertAfter + 1), ...added, ...columns.slice(insertAfter + 1)];
+}
+
+/** Whether a column name is already used (names are compared without capitals or outer spaces). */
+export function isNameTaken(name: string, takenNames: string[]): boolean {
+  const wanted = name.trim().toLowerCase();
+  return takenNames.some(taken => taken.trim().toLowerCase() === wanted);
+}
+
+/**
+ * A column name nobody else has: two columns with one name would land in one column of a sheet, the second one's
+ * values lost. A question asked as just "Email" becomes "Email (answer)".
+ */
+function nameNotTaken(name: string, takenNames: string[]): string {
+  if (!isNameTaken(name, takenNames)) {
+    return name;
+  }
+  let candidate = `${name} (answer)`;
+  for (let number = 2; isNameTaken(candidate, takenNames); number++) {
+    candidate = `${name} (answer ${number})`;
+  }
+  return candidate;
 }
 
 /** A short, stable id made from text (djb2), so the same question always gets the same column id. */

@@ -4,16 +4,15 @@ import { saveThroughAppsScript } from '../../src/destinations/google-sheet/apps-
 import {
   columnHolds,
   columnLetters,
-  headingsAfterAdding,
+  headingsToAdd,
   quotedTabName,
   sheetRowOf,
   spreadsheetIdIn,
   valuesUnderHeadings
 } from '../../src/destinations/google-sheet/sheet-row';
-import { legalfinaList } from '../../src/destinations/legalfina-list';
-import { buildRequest, fillAddress, parseHeaders, webAddress } from '../../src/destinations/web-address';
-import { defaultSettings } from '../../src/shared/storage';
-import type { GoogleSheetSetup, LegalfinaListSetup, Row, WebAddressSetup } from '../../src/shared/types';
+import { buildRequest, errorTextOf, fillAddress, isReachableAddress, parseHeaders, TEST_HEADER, webAddress } from '../../src/destinations/web-address';
+import { defaultSettings, inTodaysShape } from '../../src/shared/storage';
+import type { GoogleSheetSetup, Row, Settings, WebAddressSetup } from '../../src/shared/types';
 import { historyAsCsv, csvField } from '../../src/options/csv';
 
 const row: Row = [
@@ -85,7 +84,7 @@ describe('any web address', () => {
 
     answerFetchWith(500, 'database is down');
     const outcome = await webAddress.save({ ...setup, address: 'https://example.com/hook' }, person, defaultSettings());
-    expect(outcome).toEqual({ status: 'failed', message: 'CRM answered with error 500: database is down' });
+    expect(outcome).toEqual({ status: 'failed', message: 'It answered with error 500: database is down' });
   });
 
   it('fails, never throws, when the address cannot be reached', async () => {
@@ -97,40 +96,50 @@ describe('any web address', () => {
   });
 });
 
-describe('a Legalfina email list', () => {
-  const setup: LegalfinaListSetup = { kind: 'legalfinaList', id: 'l1', isOn: true, siteAddress: 'https://www.legalfina.com/', connectionKey: ' key-123 ' };
+describe('a web address: what can be reached, tests and refusals', () => {
+  const setup: WebAddressSetup = { kind: 'webAddress', id: 'w1', isOn: true, label: 'CRM', address: '', method: 'POST', format: 'json', headers: '' };
 
-  it('sends email and name on their own, the other columns by heading, and the key in a header', async () => {
-    const { calls } = answerFetchWith(200, { status: 'added' });
-    const outcome = await legalfinaList.save(setup, person, defaultSettings());
-
-    expect(outcome).toEqual({ status: 'added' });
-    expect(calls[0]!.address).toBe('https://www.legalfina.com/api/email-marketing/intake');
-    expect((calls[0]!.init.headers as Record<string, string>)['Authorization']).toBe('Bearer key-123');
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({
-      email: 'riley+groups@example.org',
-      name: "Riley O'Example-Tester",
-      fields: [{ name: 'Case type', value: 'Divorce & Support / custody?' }],
-      source: 'facebook-group',
-      sourceDetail: 'Sample Group'
-    });
+  it('takes https addresses, and plain http only on this computer', () => {
+    expect(isReachableAddress('https://hooks.example.com/x?email={{Email}}')).toBe(true);
+    expect(isReachableAddress('http://localhost:3000/people')).toBe(true);
+    expect(isReachableAddress('http://hooks.example.com/people')).toBe(false);
+    expect(isReachableAddress('hooks.example.com')).toBe(false);
+    expect(webAddress.whatIsMissing({ ...setup, address: 'http://hooks.example.com/people' })).not.toBeNull();
   });
 
-  it('treats somebody already on the list as saved, not as a failure', async () => {
-    answerFetchWith(200, { status: 'alreadyOnList' });
-    expect(await legalfinaList.save(setup, person, defaultSettings())).toEqual({ status: 'alreadyThere' });
+  it('marks only the Test button\'s made-up person as a test', () => {
+    const real = buildRequest({ ...setup, address: 'https://example.com/hook' }, row);
+    const test = buildRequest({ ...setup, address: 'https://example.com/hook' }, row, true);
+    expect((real.init.headers as Record<string, string>)[TEST_HEADER]).toBeUndefined();
+    expect((test.init.headers as Record<string, string>)[TEST_HEADER]).toBe('1');
   });
 
-  it("fails with the list's own words when it refuses", async () => {
-    answerFetchWith(422, { error: 'That is not an email address.' });
-    expect(await legalfinaList.save(setup, person, defaultSettings())).toEqual({ status: 'failed', message: 'That is not an email address.' });
+  it("shows a refusal's own words when it answers in JSON", () => {
+    expect(errorTextOf('{"error":"The key is wrong."}')).toBe('The key is wrong.');
+    expect(errorTextOf('{"message":"Rate limited"}')).toBe('Rate limited');
+    expect(errorTextOf('<html>Bad gateway</html>')).toBe('<html>Bad gateway</html>');
   });
+});
 
-  it('fails without calling anyone when the person gave no email', async () => {
-    const { calls } = answerFetchWith(200, { status: 'added' });
-    const outcome = await legalfinaList.save(setup, { ...person, email: '' }, defaultSettings());
-    expect(outcome.status).toBe('failed');
-    expect(calls).toHaveLength(0);
+describe('settings saved by version 1.0', () => {
+  it('drop the destinations this version no longer has and ask old sheets for a script', () => {
+    const old = {
+      ...defaultSettings(),
+      groups: [
+        {
+          destinations: [
+            { kind: 'legalfinaList', id: 'l', isOn: true },
+            { kind: 'googleSheet', id: 's', isOn: true, method: 'shareLink', sheetAddress: '', scriptAddress: '', tabName: '' },
+            { kind: 'webAddress', id: 'w', isOn: true }
+          ]
+        }
+      ]
+    } as unknown as Settings;
+
+    const today = inTodaysShape(old);
+
+    expect(today.groups[0]!.destinations.map(destination => destination.kind)).toEqual(['googleSheet', 'webAddress']);
+    expect(today.groups[0]!.destinations[0]).toMatchObject({ method: 'appsScript' });
   });
 });
 
@@ -140,9 +149,12 @@ describe('a Google Sheet', () => {
     expect(spreadsheetIdIn('https://example.com/sheet')).toBeNull();
   });
 
-  it("keeps the owner's headings where they are and appends the ones it lacks", () => {
-    const headings = headingsAfterAdding(['Notes', 'email'], ['Name', 'Email', 'Case type']);
-    expect(headings).toEqual(['Notes', 'email', 'Name', 'Case type']);
+  it("adds only the headings the sheet lacks, after its own, and never rewrites the owner's", () => {
+    const existing = ['Notes', 'email'];
+    const toAdd = headingsToAdd(existing, ['Name', 'Email', 'Case type', ' ']);
+    expect(toAdd).toEqual(['Name', 'Case type']);
+
+    const headings = [...existing, ...toAdd];
     expect(valuesUnderHeadings(headings, sheetRowOf(person))).toEqual(['', 'riley+groups@example.org', "Riley O'Example-Tester", 'Divorce & Support / custody?']);
   });
 

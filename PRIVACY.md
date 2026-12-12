@@ -1,6 +1,6 @@
 # Privacy policy: FB Group Intake
 
-Last updated: December 12, 2026 (version 1.1)
+Last updated: December 12, 2026 (version 1.2)
 
 FB Group Intake is a Chrome extension made by Legalfina. It helps the admins of a Facebook group
 save the answers people give when they ask to join. This page says exactly what it does with that information.
@@ -24,7 +24,8 @@ any other site.
 **To the destinations you set up, when you approve a person, and nowhere else:**
 
 - **A Google Sheet through "Your own sheet":** straight from your browser to the script in your own sheet.
-- **A Google Sheet through "Sign in with Google":** straight from your browser to Google, with your own sign-in.
+- **A Google Sheet through "Sign in with Google":** straight from your browser to Google, with your own sign-in,
+  which Chrome itself handles.
 - **Any web address:** straight from your browser to the address you typed.
 
 Legalfina never receives a person's answers through the extension.
@@ -35,16 +36,16 @@ Legalfina never receives a person's answers through the extension.
   in this browser only.
 - A history of the people you saved, so the History page and the duplicate check work. You can switch the history
   off (only the value the duplicate check needs is then kept), clear it, or export it, at any time.
-- If you use "Sign in with Google": the Google sign-in tokens, so you stay signed in. The permission is the
-  narrowest that can write a sheet: the extension can only see and edit spreadsheets it made itself.
+- If you use "Sign in with Google": Chrome keeps the sign-in, as it does for any extension using it.
 
 Removing the extension deletes all of it.
 
 ## Sign in with Google
 
-Google's sign-in needs a secret that cannot live inside an open source extension, so the sign-in itself is
-completed by a helper on Legalfina's servers, which passes the sign-in tokens to your browser and stores nothing.
-After that, the extension talks to Google directly. This is the only thing the extension ever sends to Legalfina.
+Sign in with Google uses Chrome's own sign-in for extensions: Chrome signs you in with your browser's Google account
+and keeps the sign-in fresh. No server of Legalfina's (or anyone else's) is involved. The extension asks Google for
+the narrowest permission that can write a sheet: it can see and edit only the spreadsheets it made itself, and your
+email address, to show who is signed in. "Sign out" on the settings page withdraws the permission at Google.
 
 ## Your responsibilities as a group admin
 
@@ -58,7 +59,7 @@ and follow the email and privacy laws that apply to you.
 | --- | --- |
 | facebook.com | To read member requests and press Approve on your group's Member requests page. |
 | Storage | To keep your setup and history in this browser. |
-| Identity | Only for "Sign in with Google". |
+| Identity | Only for "Sign in with Google" (Chrome's own sign-in for extensions). |
 | Other sites, one at a time | Asked only when you add a destination, and only for that destination's site. |
 
 ## Changes and contact

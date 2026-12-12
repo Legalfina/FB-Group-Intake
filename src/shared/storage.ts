@@ -9,11 +9,8 @@ const HISTORY_KEY = 'history';
 /** History is trimmed to the newest entries so the browser's storage allowance is never reached. */
 const MOST_HISTORY_ENTRIES = 5000;
 
-/** Where Legalfina hosts the two helpers the extension may call (the Google Sheet share-link writer and sign-in). */
-export const DEFAULT_HELPER_SITE = 'https://www.legalfina.com';
-
 export function defaultSettings(): Settings {
-  return { groups: [], keepsHistory: true, helperSiteAddress: DEFAULT_HELPER_SITE };
+  return { groups: [], keepsHistory: true };
 }
 
 export function newGroupSetup(groupKey: string, groupName: string): GroupSetup {
@@ -49,6 +46,8 @@ export async function loadSettings(): Promise<Settings> {
  * gone: such a destination is dropped (the group then shows it needs one) and such a sheet asks for a script.
  */
 export function inTodaysShape(settings: Settings): Settings {
+  // Versions 1.0 and 1.1 kept the address of a sign-in helper; nothing uses one now.
+  delete (settings as Settings & { helperSiteAddress?: string }).helperSiteAddress;
   const knownKinds = ['googleSheet', 'webAddress'];
   const knownSheetMethods = ['appsScript', 'signIn'];
   for (const group of settings.groups) {

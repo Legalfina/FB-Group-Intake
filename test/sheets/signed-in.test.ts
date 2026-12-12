@@ -2,9 +2,8 @@
 // never write over the owner's cells: headings only after the last one, people only as new rows.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveSignedIn } from '../../src/destinations/google-sheet/signed-in';
-import { defaultSettings } from '../../src/shared/storage';
 import type { GoogleSheetSetup } from '../../src/shared/types';
-import { installFakeChrome } from '../support/fake-chrome';
+import { installFakeChrome, type FakeChrome } from '../support/fake-chrome';
 
 const SHEET_ID = '1AbC_dEf-GhIjKlMnOpQrStUvWxYz012345';
 const setup: GoogleSheetSetup = {
@@ -37,9 +36,17 @@ function googleWith(headings: string[], emails: string[]): { method: string; pat
   return requests;
 }
 
-beforeEach(async () => {
-  installFakeChrome();
-  await chrome.storage.local.set({ googleAccount: { email: 'owner@example.com', accessToken: 't', refreshToken: 'r', expiresAt: Date.now() + 3_600_000 } });
+let fake: FakeChrome;
+
+/** This browser as its brand list names it (Google Chrome; Edge and Brave name themselves). */
+function browserIs(brand: string): void {
+  vi.stubGlobal('navigator', { userAgentData: { brands: [{ brand }, { brand: 'Chromium' }] } });
+}
+
+beforeEach(() => {
+  fake = installFakeChrome();
+  fake.googleTokens = ['token-1'];
+  browserIs('Google Chrome');
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -47,7 +54,7 @@ describe('Sign in with Google', () => {
   it("writes only the missing headings, after the owner's last one, and the person as a new row", async () => {
     const requests = googleWith(['Email', 'Notes'], ['a@example.com']);
 
-    expect(await saveSignedIn(setup, row, defaultSettings())).toEqual({ status: 'added' });
+    expect(await saveSignedIn(setup, row)).toEqual({ status: 'added' });
 
     const headingWrite = requests.find(request => request.method === 'PUT')!;
     // Two headings there (A and B): the new ones start at C, and only they are sent.
@@ -62,14 +69,47 @@ describe('Sign in with Google', () => {
 
   it('writes no heading at all when the sheet has them all', async () => {
     const requests = googleWith(['Name', 'Email', 'Case type'], []);
-    await saveSignedIn(setup, row, defaultSettings());
+    await saveSignedIn(setup, row);
     expect(requests.some(request => request.method === 'PUT')).toBe(false);
   });
 
   it('adds nobody whose email is already in the sheet', async () => {
     const requests = googleWith(['Name', 'Email', 'Case type'], ['a@example.com', 'JORDAN@example.com']);
 
-    expect(await saveSignedIn(setup, row, defaultSettings())).toEqual({ status: 'alreadyThere' });
+    expect(await saveSignedIn(setup, row)).toEqual({ status: 'alreadyThere' });
     expect(requests.some(request => request.path.includes(':append'))).toBe(false);
+  });
+
+  it('renews a token Google no longer takes, once, without asking the person anything', async () => {
+    fake.googleTokens = ['expired', 'fresh'];
+    const seenTokens: string[] = [];
+    vi.stubGlobal('fetch', async (_address: string, init: RequestInit) => {
+      const token = String((init.headers as Record<string, string>)['Authorization']).replace('Bearer ', '');
+      seenTokens.push(token);
+      if (token === 'expired') {
+        return new Response('{}', { status: 401 });
+      }
+      return Response.json({ properties: { title: 'Members' }, sheets: [{ properties: { title: 'Sheet1' } }], values: [] });
+    });
+
+    expect(await saveSignedIn(setup, row)).toEqual({ status: 'added' });
+    expect(seenTokens[0]).toBe('expired');
+    expect(seenTokens.slice(1).every(token => token === 'fresh')).toBe(true);
+    expect(fake.removedTokens).toEqual(['expired']);
+  });
+
+  it('says plainly that nobody is signed in', async () => {
+    fake.googleTokens = [];
+    const outcome = await saveSignedIn(setup, row);
+    expect(outcome).toMatchObject({ status: 'failed', message: expect.stringContaining('Nobody is signed in') });
+  });
+
+  it('is not offered in a copy built without a Google client, nor outside Google Chrome', async () => {
+    browserIs('Microsoft Edge');
+    expect(await saveSignedIn(setup, row)).toMatchObject({ status: 'failed', message: expect.stringContaining('Google Chrome only') });
+
+    browserIs('Google Chrome');
+    fake.manifest = { ...fake.manifest, oauth2: undefined } as chrome.runtime.Manifest;
+    expect(await saveSignedIn(setup, row)).toMatchObject({ status: 'failed', message: expect.stringContaining("isn't set up in this copy") });
   });
 });

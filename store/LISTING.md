@@ -77,7 +77,7 @@ The screenshots show made-up people only.
 | --- | --- |
 | Host permission `https://*.facebook.com/*` | The extension reads member requests on the user's group's Member requests page and presses Approve there. It acts on that page only. |
 | `storage` | Keeps the user's setup (groups, columns, destinations, rules) and the history of saved people in the browser. |
-| `identity` | Only for the optional "Sign in with Google", which lets the extension write to a Google Sheet it made in the user's Drive. |
+| `identity` | Only for the optional "Sign in with Google" (Chrome's own sign-in for extensions), which lets the extension write to a Google Sheet it made in the user's Drive. Scopes: `drive.file` (only files it made) and `userinfo.email` (to show who is signed in). |
 | Optional host permissions `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*` | Nothing is granted at install. When the user adds a destination (their Google Apps Script, their CRM's webhook, a server on their own computer), the extension asks for that one site, at that moment, so it can send the row there. |
 
 **Remote code:** No. All code is in the package. Nothing is minified.
@@ -91,12 +91,18 @@ Certify all three statements: the data is not sold, is not used for purposes unr
 
 **Privacy policy URL:** https://github.com/Legalfina/FB-Group-Intake/blob/main/PRIVACY.md
 
-## After the first upload
+## After the first upload: switch on Sign in with Google
 
-1. The store gives the extension its id (32 letters, in the listing's address). Put it in Legalfina's
-   `GroupIntake:ExtensionIds` setting (GitHub variable `GROUP_INTAKE_JSON`), or "Sign in with Google" refuses it.
-2. Put the listing's address in `CHROME_WEB_STORE_URL` in Legalfina's
-   `AngularApp/app/modules/tools/facebook-group-intake/group-intake-page.ts`: the tool page's button then reads
+The package built from the repository has no Google client, so the first upload offers "Your own sheet" only.
+
+1. The store gives the extension its id and public key (Package tab → View public key).
+2. In Legalfina's Google Cloud project, make a client of type **Chrome Extension** for that id, with the Sheets API
+   enabled and the scopes `drive.file` + `userinfo.email` on the consent screen ([docs/forking.md](../docs/forking.md)
+   step 2).
+3. On the machine that builds the store package, create the git-ignored `extension.config.local.json` with
+   `googleClientId` and `manifestKey`, bump the version, `npm run zip`, and upload the new package.
+4. Put the listing's address in Legalfina's `CHROME_WEB_STORE_URL`
+   (`AngularApp/app/modules/tools/facebook-group-intake/group-intake-page.ts`): the tool page's button then reads
    "Add to Chrome".
 
 ## A note on the name and icon

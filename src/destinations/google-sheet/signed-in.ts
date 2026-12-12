@@ -1,8 +1,8 @@
-// Way 3 of 3 to reach a Google Sheet: the owner signs in with Google (google-account.ts) and the extension writes
-// to a spreadsheet it made for them, straight through Google's Sheets API.
-import type { GoogleSheetSetup, SaveOutcome, Settings } from '../../shared/types';
+// Way 2 of 2 to reach a Google Sheet: the owner signs in with Google (google-account.ts: Chrome's own sign-in) and
+// the extension writes to a spreadsheet it made for them, straight through Google's Sheets API.
+import type { GoogleSheetSetup, SaveOutcome } from '../../shared/types';
 import { failed, type TestResult } from '../destination';
-import { freshAccessToken } from './google-account';
+import { googleToken, renewedGoogleToken, signInAvailability, whySignInIsMissing } from './google-account';
 import {
   columnHolds,
   columnLetters,
@@ -17,7 +17,7 @@ import {
 
 const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
 
-const NOT_SIGNED_IN = 'Sign in with Google again: the sign-in has run out.';
+const NOT_SIGNED_IN = 'Nobody is signed in with Google. Open the settings and press "Sign in with Google" on the Google Sheet card.';
 
 /** Why a sheet the owner pasted cannot be used with Sign in with Google. */
 const NOT_OURS =
@@ -28,13 +28,31 @@ interface SheetsError {
   error?: { message?: string; status?: string };
 }
 
-/** One call to the Sheets API. Returns the parsed answer, or a message for the owner when Google refused. */
-async function callSheets<T>(token: string, path: string, method: 'GET' | 'POST' | 'PUT', body?: object): Promise<T | string> {
+/** The token one save works with. It may be swapped for a fresh one partway through (see callSheets). */
+interface Session {
+  token: string;
+}
+
+/** A session for the person signed in, or the reason there is none, in the owner's words. */
+async function openSession(): Promise<Session | string> {
+  const availability = signInAvailability();
+  if (availability !== 'ready') {
+    return whySignInIsMissing(availability);
+  }
+  const token = await googleToken(false);
+  return token ? { token } : NOT_SIGNED_IN;
+}
+
+/**
+ * One call to the Sheets API. Returns the parsed answer, or a message for the owner when Google refused. A token
+ * Google no longer takes (401) is renewed once, quietly, and the call made again.
+ */
+async function callSheets<T>(session: Session, path: string, method: 'GET' | 'POST' | 'PUT', body?: object, isRetry = false): Promise<T | string> {
   let response: Response;
   try {
     response = await fetch(`${SHEETS_API}${path}`, {
       method,
-      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'Authorization': `Bearer ${session.token}`, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined
     });
   } catch (error) {
@@ -45,6 +63,17 @@ async function callSheets<T>(token: string, path: string, method: 'GET' | 'POST'
   if (response.ok) {
     return (await response.json()) as T;
   }
+
+  const isTokenRefused = response.status === 401;
+  if (isTokenRefused && !isRetry) {
+    const renewed = await renewedGoogleToken(session.token);
+    if (!renewed) {
+      return NOT_SIGNED_IN;
+    }
+    session.token = renewed;
+    return callSheets<T>(session, path, method, body, true);
+  }
+
   const isNotOurs = response.status === 403 || response.status === 404;
   if (isNotOurs) {
     return NOT_OURS;
@@ -54,12 +83,12 @@ async function callSheets<T>(token: string, path: string, method: 'GET' | 'POST'
 }
 
 /** Makes a new spreadsheet in the owner's Drive and returns its address. */
-export async function makeNewSheet(title: string, settings: Settings): Promise<{ sheetAddress: string } | { problem: string }> {
-  const token = await freshAccessToken(settings);
-  if (!token) {
-    return { problem: NOT_SIGNED_IN };
+export async function makeNewSheet(title: string): Promise<{ sheetAddress: string } | { problem: string }> {
+  const session = await openSession();
+  if (typeof session === 'string') {
+    return { problem: session };
   }
-  const made = await callSheets<{ spreadsheetUrl: string }>(token, '', 'POST', { properties: { title } });
+  const made = await callSheets<{ spreadsheetUrl: string }>(session, '', 'POST', { properties: { title } });
   return typeof made === 'string' ? { problem: made } : { sheetAddress: made.spreadsheetUrl };
 }
 
@@ -69,8 +98,8 @@ interface SpreadsheetInfo {
 }
 
 /** The tab to write to: the one the owner named, else the spreadsheet's first. */
-async function tabToUse(token: string, spreadsheetId: string, wantedTabName: string): Promise<{ tabName: string; title: string } | string> {
-  const info = await callSheets<SpreadsheetInfo>(token, `/${spreadsheetId}?fields=properties.title,sheets.properties.title`, 'GET');
+async function tabToUse(session: Session, spreadsheetId: string, wantedTabName: string): Promise<{ tabName: string; title: string } | string> {
+  const info = await callSheets<SpreadsheetInfo>(session, `/${spreadsheetId}?fields=properties.title,sheets.properties.title`, 'GET');
   if (typeof info === 'string') {
     return info;
   }
@@ -83,26 +112,26 @@ async function tabToUse(token: string, spreadsheetId: string, wantedTabName: str
   return match ? { tabName: match, title: info.properties.title } : `The spreadsheet has no tab called "${wantedTabName}".`;
 }
 
-async function readCells(token: string, spreadsheetId: string, range: string, readBy: 'ROWS' | 'COLUMNS'): Promise<string[] | string> {
+async function readCells(session: Session, spreadsheetId: string, range: string, readBy: 'ROWS' | 'COLUMNS'): Promise<string[] | string> {
   const answer = await callSheets<{ values?: string[][] }>(
-    token,
+    session,
     `/${spreadsheetId}/values/${encodeURIComponent(range)}?majorDimension=${readBy}`,
     'GET'
   );
   return typeof answer === 'string' ? answer : answer.values?.[0] ?? [];
 }
 
-export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, settings: Settings): Promise<SaveOutcome> {
-  const token = await freshAccessToken(settings);
+export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow): Promise<SaveOutcome> {
+  const session = await openSession();
   const spreadsheetId = spreadsheetIdIn(setup.sheetAddress);
-  if (!token) {
-    return failed(NOT_SIGNED_IN);
+  if (typeof session === 'string') {
+    return failed(session);
   }
   if (!spreadsheetId) {
     return failed('The Google Sheet address is not a spreadsheet link.');
   }
 
-  const tab = await tabToUse(token, spreadsheetId, setup.tabName.trim());
+  const tab = await tabToUse(session, spreadsheetId, setup.tabName.trim());
   if (typeof tab === 'string') {
     return failed(tab);
   }
@@ -110,7 +139,7 @@ export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, setti
 
   // 1. The heading row: our headings the sheet lacks are written after its last one. Cells already there are never
   //    written to, so the owner's own headings, formulas and formatting stay exactly as they are.
-  const existingHeadings = await readCells(token, spreadsheetId, `${quotedTab}!1:1`, 'ROWS');
+  const existingHeadings = await readCells(session, spreadsheetId, `${quotedTab}!1:1`, 'ROWS');
   if (typeof existingHeadings === 'string') {
     return failed(existingHeadings);
   }
@@ -119,7 +148,7 @@ export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, setti
   if (newHeadings.length > 0) {
     const firstNewCell = `${quotedTab}!${columnLetters(existingHeadings.length)}1`;
     // RAW keeps every value exactly as text: nothing a stranger typed is ever run as a formula.
-    const written = await callSheets(token, `/${spreadsheetId}/values/${encodeURIComponent(firstNewCell)}?valueInputOption=RAW`, 'PUT', {
+    const written = await callSheets(session, `/${spreadsheetId}/values/${encodeURIComponent(firstNewCell)}?valueInputOption=RAW`, 'PUT', {
       values: [newHeadings]
     });
     if (typeof written === 'string') {
@@ -132,7 +161,7 @@ export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, setti
   const checkColumnAt = row.duplicateCheckHeader == null ? -1 : headings.findIndex(heading => sameHeading(heading, row.duplicateCheckHeader ?? ''));
   if (checkColumnAt >= 0 && duplicateCheckValue.length > 0) {
     const letters = columnLetters(checkColumnAt);
-    const columnCells = await readCells(token, spreadsheetId, `${quotedTab}!${letters}2:${letters}`, 'COLUMNS');
+    const columnCells = await readCells(session, spreadsheetId, `${quotedTab}!${letters}2:${letters}`, 'COLUMNS');
     if (typeof columnCells === 'string') {
       return failed(columnCells);
     }
@@ -144,7 +173,7 @@ export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, setti
   // 3. The person's row, under the sheet's own heading order. INSERT_ROWS adds a new row after the last one in use:
   //    no row already there is ever written over.
   const appended = await callSheets(
-    token,
+    session,
     `/${spreadsheetId}/values/${encodeURIComponent(`${quotedTab}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     'POST',
     { values: [valuesUnderHeadings(headings, row)] }
@@ -152,16 +181,16 @@ export async function saveSignedIn(setup: GoogleSheetSetup, row: SheetRow, setti
   return typeof appended === 'string' ? failed(appended) : { status: 'added' };
 }
 
-export async function testSignedIn(setup: GoogleSheetSetup, settings: Settings): Promise<TestResult> {
-  const token = await freshAccessToken(settings);
+export async function testSignedIn(setup: GoogleSheetSetup): Promise<TestResult> {
+  const session = await openSession();
   const spreadsheetId = spreadsheetIdIn(setup.sheetAddress);
-  if (!token) {
-    return { works: false, message: NOT_SIGNED_IN };
+  if (typeof session === 'string') {
+    return { works: false, message: session };
   }
   if (!spreadsheetId) {
     return { works: false, message: 'Make a new sheet first, or paste the link of one this extension made.' };
   }
-  const tab = await tabToUse(token, spreadsheetId, setup.tabName.trim());
+  const tab = await tabToUse(session, spreadsheetId, setup.tabName.trim());
   if (typeof tab === 'string') {
     return { works: false, message: tab };
   }

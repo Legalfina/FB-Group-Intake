@@ -119,7 +119,7 @@ function App(): JSX.Element | null {
 
       <main class="main">
         {shownPlace.kind === 'history' ? <HistoryPage history={history} settings={settings} /> : null}
-        {shownPlace.kind === 'about' ? <AboutPage settings={settings} /> : null}
+        {shownPlace.kind === 'about' ? <AboutPage /> : null}
         {shownPlace.kind === 'group' && shownGroup ? <GroupPage key={shownGroup.groupKey} group={shownGroup} settings={settings} /> : null}
         {(shownPlace.kind === 'group' && !shownGroup) || shownPlace.kind === 'start' ? <Welcome /> : null}
       </main>

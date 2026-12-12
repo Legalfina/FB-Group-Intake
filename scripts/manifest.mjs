@@ -1,0 +1,38 @@
+// Makes the manifest the browser loads (dist/manifest.json) from src/manifest.json and the copy's own settings.
+//
+// The settings come from extension.config.json (committed, empty: a fork's starting point), then
+// extension.config.local.json (git-ignored: a publisher's own values, never in the repository), then environment
+// variables (a build server's):
+//   googleClientId  GOOGLE_CLIENT_ID  the Google OAuth client ("Chrome extension" type) Sign in with Google uses.
+//                                     Empty = the copy has no Sign in with Google at all: the manifest gets no oauth2.
+//   manifestKey     MANIFEST_KEY      the extension's public key, so an unpacked copy gets the same id as the published
+//                                     one (Google's client is tied to that id). Empty = Chrome picks an id.
+// Neither is secret. docs/forking.md says where each comes from.
+
+/** The copy's settings: the committed file's, the local file's on top, the environment's on top of both. */
+export function copySettings(fileSettings, localSettings, environment) {
+  const committed = fileSettings ?? {};
+  const local = localSettings ?? {};
+  const pick = (name, environmentName) => (environment[environmentName] || local[name] || committed[name] || '').trim();
+  return {
+    googleClientId: pick('googleClientId', 'GOOGLE_CLIENT_ID'),
+    manifestKey: pick('manifestKey', 'MANIFEST_KEY')
+  };
+}
+
+/** The manifest to ship: the template with the copy's Google client and key filled in, or left out when empty. */
+export function manifestFor(template, settings) {
+  const manifest = structuredClone(template);
+
+  if (settings.googleClientId.length > 0) {
+    manifest.oauth2 = { ...manifest.oauth2, client_id: settings.googleClientId };
+  } else {
+    // An empty client id would make the browser refuse to load the extension: without one, no oauth2 at all.
+    delete manifest.oauth2;
+  }
+
+  if (settings.manifestKey.length > 0) {
+    manifest.key = settings.manifestKey;
+  }
+  return manifest;
+}

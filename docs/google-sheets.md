@@ -13,6 +13,7 @@ same about your sheet:
 | --- | --- | --- |
 | Which sheet | Any sheet you own | A new sheet the extension makes |
 | Setup | About 3 minutes, once per sheet | One click |
+| Browsers | Any (Chrome, Edge, Brave…) | Google Chrome only |
 | Who handles the rows | Your browser talks to the script in your own sheet | Your browser talks to Google directly |
 | Sheet sharing | Stays private | Stays private |
 
@@ -32,8 +33,13 @@ If you change the script later, deploy a **new version** (Deploy → Manage depl
 
 ## Sign in with Google
 
-1. In the extension's settings, choose **Sign in with Google** on the Google Sheet card and sign in.
+1. In the extension's settings, choose **Sign in with Google** on the Google Sheet card and sign in. Chrome uses the
+   Google account the browser is signed in with.
 2. Press **Make a new sheet**.
+
+It uses Chrome's own sign-in for extensions, which Edge, Brave and other Chromium browsers don't have: there, use
+"Your own sheet". A copy of the extension you built yourself needs its own Google client first
+([forking.md](forking.md)).
 
 ### Why only a sheet the extension makes?
 

@@ -2,9 +2,8 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import appsScriptCode from '../../google-apps-script/Code.gs';
-import { googleSignInSites, loadGoogleAccount, signInWithGoogle, signOutOfGoogle, type GoogleAccount } from '../destinations/google-sheet/google-account';
+import { GOOGLE_SIGN_IN_SITES, signedInEmail, signInAvailability, signInWithGoogle, signOutOfGoogle, whySignInIsMissing } from '../destinations/google-sheet/google-account';
 import { makeNewSheet } from '../destinations/google-sheet/signed-in';
-import { onStorageChange } from '../shared/storage';
 import type { GoogleSheetMethod, GoogleSheetSetup, GroupSetup, Settings } from '../shared/types';
 import { BusyButton, Field, TextBox } from './controls';
 import type { ChangeDestination } from './destinations-section';
@@ -19,37 +18,48 @@ interface FieldsProps {
 
 const METHODS: { value: GoogleSheetMethod; title: string; tag: string; lead: string }[] = [
   { value: 'appsScript', title: 'Your own sheet', tag: 'Any sheet', lead: 'Paste a small script into a sheet you already have. Nothing passes through anyone else.' },
-  { value: 'signIn', title: 'Sign in with Google', tag: 'One click', lead: 'The extension makes a new, private sheet in your Google Drive.' }
+  { value: 'signIn', title: 'Sign in with Google', tag: 'Chrome only', lead: 'The extension makes a new, private sheet in your Google Drive.' }
 ];
 
-function SignInSteps({ group, settings, setup, change }: FieldsProps): JSX.Element {
-  const [account, setAccount] = useState<GoogleAccount | null>(null);
+function SignInSteps({ group, setup, change }: FieldsProps): JSX.Element {
+  const availability = signInAvailability();
+  // undefined = still asking Chrome; null = nobody signed in.
+  const [email, setEmail] = useState<string | null | undefined>(undefined);
   const [problem, setProblem] = useState('');
 
   useEffect(() => {
-    const read = async (): Promise<void> => setAccount(await loadGoogleAccount());
-    void read();
-    return onStorageChange(() => void read());
-  }, []);
+    if (availability === 'ready') {
+      void signedInEmail().then(setEmail);
+    }
+  }, [availability]);
+
+  if (availability !== 'ready') {
+    return <p class="notice">{whySignInIsMissing(availability)}</p>;
+  }
 
   const signIn = async (): Promise<void> => {
     setProblem('');
     // Asked first, straight from the click: the browser only shows its permission prompt in answer to one.
-    const isAllowed = await chrome.permissions.request({ origins: googleSignInSites(settings) }).catch(() => false);
+    const isAllowed = await chrome.permissions.request({ origins: GOOGLE_SIGN_IN_SITES }).catch(() => false);
     if (!isAllowed) {
       setProblem('The browser was not allowed to reach Google Sheets. Press the button again and choose Allow.');
       return;
     }
     try {
-      setAccount(await signInWithGoogle(settings));
+      setEmail(await signInWithGoogle());
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
     }
   };
 
+  const signOut = async (): Promise<void> => {
+    await signOutOfGoogle();
+    setEmail(null);
+  };
+
   const makeSheet = async (): Promise<void> => {
     setProblem('');
-    const made = await makeNewSheet(`${group.groupName}: member requests`, settings);
+    const made = await makeNewSheet(`${group.groupName}: member requests`);
     if ('problem' in made) {
       setProblem(made.problem);
       return;
@@ -57,12 +67,16 @@ function SignInSteps({ group, settings, setup, change }: FieldsProps): JSX.Eleme
     change(stored => (stored.sheetAddress = made.sheetAddress));
   };
 
-  if (!account) {
+  if (email === undefined) {
+    return <p class="hint">Checking whether you are signed in…</p>;
+  }
+
+  if (email === null) {
     return (
       <>
         <p>
           Sign in and the extension makes a new sheet in your Google Drive. It can only see and edit the sheets it made itself, never the
-          rest of your Drive.
+          rest of your Drive. Chrome uses the Google account this browser is signed in with.
         </p>
         <BusyButton label="Sign in with Google" busyLabel="Waiting for Google…" look="primary" onClick={signIn} />
         {problem ? <p class="test-result is-bad">{problem}</p> : null}
@@ -73,8 +87,8 @@ function SignInSteps({ group, settings, setup, change }: FieldsProps): JSX.Eleme
   return (
     <>
       <p>
-        Signed in as <strong>{account.email || 'your Google account'}</strong>.{' '}
-        <button type="button" class="link-button" onClick={() => void signOutOfGoogle()}>
+        Signed in as <strong>{email}</strong>.{' '}
+        <button type="button" class="link-button" onClick={() => void signOut()}>
           Sign out
         </button>
       </p>

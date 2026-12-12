@@ -1,7 +1,9 @@
 // Builds the extension into dist/: bundles each entry point with esbuild and copies the static files beside them.
 // `node build.mjs --watch` rebuilds on every change (reload the extension in chrome://extensions to see it).
 import { build, context } from 'esbuild';
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copySettings, manifestFor } from './scripts/manifest.mjs';
 
 const isWatching = process.argv.includes('--watch');
 const outputFolder = 'dist';
@@ -14,9 +16,8 @@ const entryPoints = {
   'popup': 'src/popup/popup.tsx'
 };
 
-/** Files that ship as they are. */
+/** Files that ship as they are. (The manifest is made, not copied: see writeManifest.) */
 const staticFiles = [
-  ['src/manifest.json', 'manifest.json'],
   ['src/options/options.html', 'options.html'],
   ['src/options/options.css', 'options.css'],
   ['src/popup/popup.html', 'popup.html'],
@@ -48,9 +49,23 @@ async function copyStaticFiles() {
   }
 }
 
+/** dist/manifest.json: the template with this copy's Google client (scripts/manifest.mjs). */
+async function writeManifest() {
+  const template = JSON.parse(await readFile('src/manifest.json', 'utf8'));
+  const fileSettings = JSON.parse(await readFile('extension.config.json', 'utf8'));
+  // A publisher's own Google client and key (git-ignored), so the repository stays a clean starting point for forks.
+  const hasLocalSettings = existsSync('extension.config.local.json');
+  const localSettings = hasLocalSettings ? JSON.parse(await readFile('extension.config.local.json', 'utf8')) : undefined;
+  const settings = copySettings(fileSettings, localSettings, process.env);
+  await writeFile(`${outputFolder}/manifest.json`, JSON.stringify(manifestFor(template, settings), null, 2) + '\n');
+  const signIn = settings.googleClientId ? 'with Sign in with Google' : 'without Sign in with Google (no googleClientId)';
+  console.log(`Manifest written ${signIn}.`);
+}
+
 await rm(outputFolder, { recursive: true, force: true });
 await mkdir(outputFolder, { recursive: true });
 await copyStaticFiles();
+await writeManifest();
 
 if (isWatching) {
   const watcher = await context(buildOptions);

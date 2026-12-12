@@ -1,11 +1,8 @@
 // Help, privacy in plain words, and where the code lives.
 import type { JSX } from 'preact';
-import { changeSettings, DEFAULT_HELPER_SITE } from '../shared/storage';
-import type { Settings } from '../shared/types';
-import { Field, TextBox } from './controls';
 import { ADD_DESTINATION_GUIDE_ADDRESS, PRIVACY_ADDRESS, REPORT_PROBLEM_ADDRESS, SOURCE_CODE_ADDRESS, SUGGEST_INTEGRATION_ADDRESS, TOOL_PAGE_ADDRESS } from './links';
 
-export function AboutPage({ settings }: { settings: Settings }): JSX.Element {
+export function AboutPage(): JSX.Element {
   const version = chrome.runtime.getManifest().version;
 
   return (
@@ -37,10 +34,7 @@ export function AboutPage({ settings }: { settings: Settings }): JSX.Element {
         <ul class="plain-list">
           <li>Your setup and the history of saved people are kept in this browser only.</li>
           <li>A person's answers are sent only to the destinations you set up, and only when you approve them.</li>
-          <li>
-            Nothing is sent to Legalfina. The one exception is Sign in with Google: Legalfina finishes the sign-in (it needs a secret
-            this open source extension can't hold) and keeps nothing. Your rows then go from your browser straight to Google.
-          </li>
+          <li>Nothing is ever sent to Legalfina, or to anyone else you didn't choose.</li>
           <li>There are no ads, no analytics and no tracking in this extension.</li>
         </ul>
         <p>
@@ -72,20 +66,6 @@ export function AboutPage({ settings }: { settings: Settings }): JSX.Element {
         <p class="hint">Version {version}. Not affiliated with or endorsed by Meta. Facebook is a trademark of Meta Platforms, Inc.</p>
       </section>
 
-      <section class="step">
-        <h2>For developers</h2>
-        <Field
-          label="Helper site"
-          hint={`Where Sign in with Google is finished. Leave it as ${DEFAULT_HELPER_SITE} unless you run Legalfina's site yourself.`}
-        >
-          <TextBox
-            value={settings.helperSiteAddress}
-            kind="url"
-            isWide
-            onChange={address => void changeSettings(stored => (stored.helperSiteAddress = address.trim() || DEFAULT_HELPER_SITE))}
-          />
-        </Field>
-      </section>
     </div>
   );
 }

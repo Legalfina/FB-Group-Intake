@@ -162,8 +162,6 @@ export interface Settings {
   groups: GroupSetup[];
   /** Keep each saved person in this browser's history (for the History page and CSV export). */
   keepsHistory: boolean;
-  /** Where Sign in with Google is finished (it needs a secret an open source extension can't hold). Changed only by developers. */
-  helperSiteAddress: string;
 }
 
 // ---- Results ------------------------------------------------------------------------------------------------------

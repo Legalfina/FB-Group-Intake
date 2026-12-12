@@ -1,6 +1,8 @@
 # FB Group Intake
 
-A free, open source Chrome extension by [Legalfina](https://www.legalfina.com/en/tools/facebook-group-intake).
+A free, open source Chrome extension by [Legalfina](https://www.legalfina.com).
+
+**[See it on Legalfina: what it does, how to install it, and where to suggest an integration →](https://www.legalfina.com/en/tools/facebook-group-intake)**
 
 When people ask to join your Facebook group, they answer your membership questions: their email address, what
 they need, where they live. Copying those answers out by hand, one request at a time, does not last.
@@ -36,7 +38,8 @@ Optional: **Approve by itself** (with conditions such as "Email is filled in"), 
 - Nobody whose email (or the column you chose) is already in the sheet is added again.
 - Text people typed is saved as text: an answer starting with `=` is never run as a formula.
 
-Google Sheets can be reached two ways, compared in [docs/google-sheets.md](docs/google-sheets.md).
+Google Sheets can be reached two ways, compared in [docs/google-sheets.md](docs/google-sheets.md): "Your own
+sheet" (a small script, any sheet, any browser) and "Sign in with Google" (one click, a new sheet, Google Chrome only).
 
 ## Sending people to your own server
 
@@ -63,10 +66,21 @@ It takes about two minutes and no coding.
 Keep that folder where it is: the browser loads the extension from it. To update, download the new zip, replace the
 folder's files and press the reload arrow on the extension's card.
 
+## Forking it, or running your own copy
+
+Everything works in your own copy with nothing from Legalfina. The one exception is **Sign in with Google**, which
+needs a Google sign-in client made for your copy's extension id: ten minutes in Google's console, free, no review.
+Without one your copy still works, and offers "Your own sheet" instead. [docs/forking.md](docs/forking.md) walks
+through it.
+
+**Your own name and icon.** If you publish a copy (in the Chrome Web Store or anywhere else), give it your own name
+and icon. "FB Group Intake", "Legalfina" and the Legalfina logo are not part of the MIT license, so a copy may not
+use them, or look as if it were ours. [docs/forking.md](docs/forking.md) lists the files to change.
+
 ## Privacy
 
-Your setup and the history of saved people stay in your browser. Answers go only to the destinations you set up.
-There are no ads, analytics or tracking. The full policy: [PRIVACY.md](PRIVACY.md).
+Your setup and the history of saved people stay in your browser. Answers go only to the destinations you set up;
+nothing is ever sent to Legalfina. There are no ads, analytics or tracking. The full policy: [PRIVACY.md](PRIVACY.md).
 
 ## Run it from source
 
@@ -99,7 +113,8 @@ npm run zip          # the zip the Chrome Web Store takes
 | `google-apps-script/` | The script for the "Your own sheet" way of reaching a Google Sheet. |
 | `test/` | Tests, and made-up copies of Facebook's markup (`test/fixtures`). |
 
-No secret of any kind lives in this repository, and none is needed to build or run it.
+No secret of any kind lives in this repository, and none is needed to build or run it. A publisher's own (public)
+Google client id and extension key go in a git-ignored `extension.config.local.json` ([docs/forking.md](docs/forking.md)).
 
 ## Facebook changed its page and it stopped working
 
@@ -115,4 +130,7 @@ how to add the new layout to the tests **without committing anyone's real name o
 
 ## License
 
-[MIT](LICENSE). The Legalfina name and logo are Legalfina's trademarks.
+[MIT](LICENSE). The names "FB Group Intake" and "Legalfina" and the Legalfina logo are Legalfina's and are not
+covered by the license: a copy you publish needs its own name and icon.
+
+Made by [Legalfina](https://www.legalfina.com/en/tools/facebook-group-intake).

@@ -6,7 +6,9 @@ dist/
 *.pem
 *.crx
 
-# Local settings and secrets of any kind stay out of the repository.
+# Local settings and secrets of any kind stay out of the repository. extension.config.local.json holds a
+# publisher's own Google client id and extension key (docs/forking.md): public values, but not the repository's.
+extension.config.local.json
 .env
 .env.*
 .DS_Store

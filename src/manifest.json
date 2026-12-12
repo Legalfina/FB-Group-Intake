@@ -3,7 +3,7 @@
   "name": "FB Group Intake",
   "short_name": "FB Group Intake",
   "description": "Save the answers people give when they ask to join your Facebook group to Google Sheets or any web address, then approve them. Free.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minimum_chrome_version": "120",
   "author": "Legalfina",
   "homepage_url": "https://www.legalfina.com/en/tools/facebook-group-intake",
@@ -32,6 +32,13 @@
     "storage",
     "identity"
   ],
+  "oauth2": {
+    "client_id": "",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/userinfo.email"
+    ]
+  },
   "host_permissions": [
     "https://*.facebook.com/*"
   ],

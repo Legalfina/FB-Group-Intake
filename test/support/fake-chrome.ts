@@ -6,10 +6,28 @@ export interface FakeChrome {
   stored: Record<string, unknown>;
   /** Answers chrome.runtime.sendMessage. Tests replace it. */
   onMessage: (message: unknown) => Promise<unknown>;
+  /** What chrome.runtime.getManifest() answers. */
+  manifest: chrome.runtime.Manifest;
+  /** The tokens Chrome's sign-in hands out, in order (the last one again once they run out); [] = nobody signed in. */
+  googleTokens: string[];
+  /** Tokens taken out of Chrome's cache by the code under test. */
+  removedTokens: string[];
 }
 
 export function installFakeChrome(): FakeChrome {
-  const fake: FakeChrome = { stored: {}, onMessage: async () => undefined };
+  const fake: FakeChrome = {
+    stored: {},
+    onMessage: async () => undefined,
+    manifest: {
+      manifest_version: 3,
+      name: 'FB Group Intake',
+      version: '0.0.0',
+      oauth2: { client_id: 'test-client.apps.googleusercontent.com', scopes: ['https://www.googleapis.com/auth/drive.file'] }
+    } as chrome.runtime.Manifest,
+    googleTokens: [],
+    removedTokens: []
+  };
+  let tokensHandedOut = 0;
   const storageListeners = new Set<(changes: unknown, areaName: string) => void>();
 
   const local = {
@@ -37,7 +55,20 @@ export function installFakeChrome(): FakeChrome {
     },
     runtime: {
       sendMessage: (message: unknown) => fake.onMessage(message),
-      getURL: (path: string) => `chrome-extension://test/${path}`
+      getURL: (path: string) => `chrome-extension://test/${path}`,
+      getManifest: () => fake.manifest
+    },
+    identity: {
+      getAuthToken: async () => {
+        if (fake.googleTokens.length === 0) {
+          throw new Error('The user is not signed in.');
+        }
+        const token = fake.googleTokens[Math.min(tokensHandedOut, fake.googleTokens.length - 1)]!;
+        tokensHandedOut++;
+        return { token };
+      },
+      removeCachedAuthToken: async ({ token }: { token: string }) => void fake.removedTokens.push(token),
+      clearAllCachedAuthTokens: async () => undefined
     },
     permissions: {
       contains: async () => true

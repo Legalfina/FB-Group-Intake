@@ -16,7 +16,8 @@ npm run check   # types, tests and a build: all three must pass
 
 - **Never commit real people.** No page saved from Facebook, no screenshot with real names, no real email address,
   in code, tests, issues or pull requests. Test pages use made-up people (`test/fixtures/README.md`).
-- **Never commit a secret.** No API key, token, password or private key. The project needs none.
+- **Never commit a secret.** No API key, token, password or private key. The project needs none. Keep
+  `extension.config.json` empty: your own Google client id goes in the git-ignored `extension.config.local.json`.
 - **Write code a newcomer can read.** Plain names, small functions, a comment where the reason is not obvious.
   Text the user sees is written in plain words too.
 - **Add a test** for what you change. The promise users rely on is "nobody is approved unless they were saved

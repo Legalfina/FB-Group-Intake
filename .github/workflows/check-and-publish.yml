@@ -36,13 +36,41 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # This build has no Google client, so its log says "without Sign in with Google": that is expected. Only the
+      # store's copy, packed in the publish job below, gets one, from the Production environment's GOOGLE_CLIENT_ID.
       - run: npm run check
+
+  # Decides, without the environment and its key, whether anything in the extension changed since the last release.
+  # The job that holds the key starts only then, so a quiet day's run never touches it.
+  plan:
+    name: Anything new to publish?
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      has_changes: ${{ steps.version.outputs.has_changes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # All the history and tags: the newest release tag says what was released last.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Prints the version and whether the extension changed since the last release; gives them as outputs.
+      - name: Which version is next?
+        id: version
+        run: node scripts/next-version.mjs
 
   publish:
     name: Publish a new version
-    needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [check, plan]
+    if: needs.plan.outputs.has_changes == 'true'
     runs-on: ubuntu-latest
+    # The store's key and the publishing variables live in this environment, which GitHub should open only to runs
+    # for main (docs/publishing.md): then a workflow changed on any other branch cannot read the key, whatever it says.
+    environment: Production
     permissions:
       # To make the tag and the release.
       contents: write
@@ -70,7 +98,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Prints the version and whether the extension changed since the last release; gives them as outputs.
+      # Asked again here, where only one run at a time can be: a run that finished just before this one may have
+      # released these changes already, or taken the version the plan saw.
       - name: Which version is next?
         id: version
         run: node scripts/next-version.mjs
@@ -89,14 +118,14 @@ jobs:
 
           # A fork, or this repository before the setup in docs/publishing.md: check only, never fail.
           if [ -z "$CWS_SERVICE_ACCOUNT_JSON" ] || [ -z "$CWS_PUBLISHER_ID" ] || [ -z "$CWS_EXTENSION_ID" ]; then
-            echo "::notice::The extension changed, but this repository has no Chrome Web Store setup, so $VERSION was not published. See docs/publishing.md."
+            echo "::notice::The extension changed, but the Production environment has no Chrome Web Store setup, so $VERSION was not published. See docs/publishing.md."
             echo "should_publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           # Without a Google client the store's copy would lose Sign in with Google for everyone who updates.
           if [ -z "$GOOGLE_CLIENT_ID" ] && [ "$PUBLISH_WITHOUT_GOOGLE_SIGN_IN" != "true" ]; then
-            echo "::error::GOOGLE_CLIENT_ID is not set, so this build would have no Sign in with Google. Add it as a repository variable, or set PUBLISH_WITHOUT_GOOGLE_SIGN_IN to true if your copy has none."
+            echo "::error::GOOGLE_CLIENT_ID is not set, so this build would have no Sign in with Google. Add it to the Production environment's variables, or set PUBLISH_WITHOUT_GOOGLE_SIGN_IN to true if your copy has none."
             exit 1
           fi
           echo "should_publish=true" >> "$GITHUB_OUTPUT"

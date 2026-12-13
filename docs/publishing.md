@@ -72,20 +72,37 @@ The developer account needs 2-step verification switched on, as for publishing b
 
 ### 3. Tell GitHub
 
-In the repository: **Settings → Secrets and variables → Actions**.
+Everything goes in one environment, locked to `main`. In the repository: **Settings → Environments**, open
+**Production** (or make it with **New environment**).
 
-| Name | Kind | Value |
-| --- | --- | --- |
-| `CWS_SERVICE_ACCOUNT_JSON` | **Secret** | The whole JSON key file from step 1, pasted as it is. |
-| `CWS_PUBLISHER_ID` | Variable | The publisher ID from step 2. |
-| `CWS_EXTENSION_ID` | Variable | The item ID: `olcbjhbjkllgjpeiblicogkgphjdoank`. |
-| `GOOGLE_CLIENT_ID` | Variable | The Sign in with Google client id (`….apps.googleusercontent.com`), the same one in your `extension.config.local.json`. |
-| `CWS_PUBLISH_TYPE` | Variable, optional | `STAGED_PUBLISH` to press Publish yourself in the dashboard after review passes. Unset = live as soon as it passes. |
+1. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.
+2. Under **Environment secrets**, add `CWS_SERVICE_ACCOUNT_JSON`: the whole JSON key file from step 1, pasted as it
+   is.
+3. Under **Environment variables**, add these (none of them is secret: the item ID is in the store's address, and
+   the Google client is inside every copy of the extension):
 
-Until `CWS_SERVICE_ACCOUNT_JSON`, `CWS_PUBLISHER_ID` and `CWS_EXTENSION_ID` are all set, the workflow only checks and
-says it did not publish, so forks are never broken by it. Once they are set, it refuses to publish without
-`GOOGLE_CLIENT_ID`: a store build without it would take Sign in with Google away from everyone who updates. A copy
-that has no Google client at all sets the variable `PUBLISH_WITHOUT_GOOGLE_SIGN_IN` to `true` instead.
+| Name | Value |
+| --- | --- |
+| `CWS_PUBLISHER_ID` | The publisher ID from step 2. |
+| `CWS_EXTENSION_ID` | The item ID: `olcbjhbjkllgjpeiblicogkgphjdoank`. |
+| `GOOGLE_CLIENT_ID` | The Sign in with Google client id (`….apps.googleusercontent.com`), the same one in your `extension.config.local.json`. |
+| `CWS_PUBLISH_TYPE` | Optional. `STAGED_PUBLISH` to press Publish yourself in the dashboard after review passes. Unset = live as soon as it passes. |
+
+**Why an environment, and not repository secrets:** a repository secret reaches a workflow on any branch, and anyone
+who can push a branch can change the workflow on it to send the key elsewhere. The environment's secret reaches only
+the publish job, and with the `main` rule from step 1 only in runs for `main`, which GitHub checks itself, whatever a
+branch's copy of the workflow says. Without that rule, any branch can still use the environment. Pull requests from
+forks get no secrets at all.
+
+Until the key, `CWS_PUBLISHER_ID` and `CWS_EXTENSION_ID` are all set, the workflow only checks and says it did not
+publish, so forks are never broken by it. Once they are set, it refuses to publish without `GOOGLE_CLIENT_ID`: a
+store build without it would take Sign in with Google away from everyone who updates. A copy that has no Google
+client at all sets the variable `PUBLISH_WITHOUT_GOOGLE_SIGN_IN` to `true` instead.
+
+**Pushing to `main` is the one way in.** Whoever can push to `main` can publish, and could change the workflow to
+read the key. While you are the only one who can push, that is just you. Before giving others write access, add a
+rule for `main` (**Settings → Rules → Rulesets**) that requires a pull request, with yourself allowed to bypass it,
+so their changes reach `main` only after you have read them.
 
 **Why no `MANIFEST_KEY`:** the key only pins the extension's id for copies loaded by hand (so the Google client
 recognizes them). The store gives the item its own id, so the store's copy needs no key, and the workflow leaves it

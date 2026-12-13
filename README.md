@@ -121,7 +121,8 @@ npm run zip          # the zip the Chrome Web Store takes
 Push to `main`. When the push changes the extension, a GitHub Actions workflow runs the checks, gives it the next
 minor version (1.3.1 → 1.4.0 → 1.5.0), uploads it to the Chrome Web Store, submits it for review and makes the GitHub
 release; there is no version to raise by hand. Pushes that change only docs are checked, not released. The one-time
-setup (a Google Cloud service account and a few repository secrets) is in [docs/publishing.md](docs/publishing.md).
+setup (a Google Cloud service account, and its key in a GitHub environment only `main` can use) is in
+[docs/publishing.md](docs/publishing.md).
 
 ## How it is built
 

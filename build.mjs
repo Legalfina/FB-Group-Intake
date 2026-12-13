@@ -59,7 +59,9 @@ async function writeManifest() {
   const localSettings = hasLocalSettings ? JSON.parse(await readFile('extension.config.local.json', 'utf8')) : undefined;
   const settings = copySettings(fileSettings, localSettings, process.env);
   await writeFile(`${outputFolder}/manifest.json`, JSON.stringify(manifestFor(template, settings), null, 2) + '\n');
-  const signIn = settings.googleClientId ? 'with Sign in with Google' : 'without Sign in with Google (no googleClientId)';
+  const signIn = settings.googleClientId
+    ? 'with Sign in with Google'
+    : 'without Sign in with Google (no googleClientId in extension.config.local.json, and no GOOGLE_CLIENT_ID)';
   console.log(`Manifest written ${signIn}.`);
 }
 

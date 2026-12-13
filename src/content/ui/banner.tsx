@@ -1,6 +1,7 @@
 // The banner docked at the bottom of the member requests page: how many requests there are, the one button that
-// saves and approves them all, and how a run is going or how it ended.
-import type { JSX } from 'preact';
+// saves and approves them all, and how a run is going or how it ended. Its close button shrinks it to a small button
+// at the bottom right, which opens it again.
+import type { ComponentChildren, JSX } from 'preact';
 import { isReadyToSave } from '../../destinations/readiness';
 import type { PageState, Tally } from '../page-state';
 
@@ -8,6 +9,10 @@ export interface BannerActions {
   saveAndApproveAll(): void;
   stop(): void;
   dismissResult(): void;
+  /** The close button: shrink the banner to a small button at the bottom right. */
+  collapse(): void;
+  /** That small button: the whole banner again. */
+  expand(): void;
   openSettings(): void;
 }
 
@@ -43,6 +48,54 @@ function SettingsButton({ onClick }: { onClick(): void }): JSX.Element {
   );
 }
 
+function CloseButton({ onClick }: { onClick(): void }): JSX.Element {
+  return (
+    <button type="button" class="close-button" title="Hide (it stays at the bottom right)" aria-label="Hide this bar" onClick={onClick}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  );
+}
+
+interface BannerFrameProps {
+  markAddress: string;
+  isStopped?: boolean;
+  /** "alert" for a failure, so a screen reader says it at once; "status" for news that can wait. */
+  role?: 'status' | 'alert';
+  title: ComponentChildren;
+  detail: ComponentChildren;
+  actions: ComponentChildren;
+  onClose(): void;
+}
+
+/** What every state of the banner shares: our icon, a title and a line under it, the buttons, and Close. */
+function BannerFrame(props: BannerFrameProps): JSX.Element {
+  return (
+    <div class={props.isStopped ? 'banner is-stopped' : 'banner'} role={props.role}>
+      <img class="mark" src={props.markAddress} alt="" />
+      <div class="words">
+        <div class="title">{props.title}</div>
+        <div class="detail">{props.detail}</div>
+      </div>
+      <div class="actions">{props.actions}</div>
+      <CloseButton onClick={props.onClose} />
+    </div>
+  );
+}
+
+/** The banner once closed: a small button at the bottom right that opens it again. */
+function CollapsedBanner({ isRunning, markAddress, onOpen }: { isRunning: boolean; markAddress: string; onOpen(): void }): JSX.Element {
+  const label = isRunning ? 'Show the FB Group Intake bar (saving and approving)' : 'Show the FB Group Intake bar';
+  return (
+    <button type="button" class="collapsed" aria-label={label} title={label} onClick={onOpen}>
+      <img class="collapsed-mark" src={markAddress} alt="" />
+      <span>FB Group Intake</span>
+      {isRunning ? <span class="spinner" aria-hidden="true" /> : null}
+    </button>
+  );
+}
+
 export function Banner({ state, actions, markAddress }: BannerProps): JSX.Element | null {
   const { group, run, requestsOnPage, tally } = state;
   // Nothing is drawn for a group the owner switched off, or before its setup has been read.
@@ -50,109 +103,119 @@ export function Banner({ state, actions, markAddress }: BannerProps): JSX.Elemen
     return null;
   }
 
-  const mark = <img class="mark" src={markAddress} alt="" />;
+  if (state.isBannerCollapsed) {
+    return <CollapsedBanner isRunning={run.kind === 'running'} markAddress={markAddress} onOpen={actions.expand} />;
+  }
+
   const practiceChip = group.isPracticeRun ? <span class="chip">Practice run</span> : null;
+  const frame = { markAddress, onClose: actions.collapse };
 
   if (run.kind === 'running') {
     return (
-      <div class="banner" role="status">
-        {mark}
-        <div class="words">
-          <div class="title">
+      <BannerFrame
+        {...frame}
+        role="status"
+        title={
+          <>
             {run.isByItself ? 'Approving by itself…' : 'Saving and approving…'}
             {practiceChip}
-          </div>
-          <div class="detail">{tallyWords(tally)}. Keep this tab open.</div>
-        </div>
-        <div class="actions">
-          <div class="spinner" aria-hidden="true" />
-          <button type="button" class="quiet" onClick={actions.stop}>
-            Stop
-          </button>
-        </div>
-      </div>
+          </>
+        }
+        detail={`${tallyWords(tally)}. Keep this tab open.`}
+        actions={
+          <>
+            <div class="spinner" aria-hidden="true" />
+            <button type="button" class="quiet" onClick={actions.stop}>
+              Stop
+            </button>
+          </>
+        }
+      />
     );
   }
 
   if (run.kind === 'stopped') {
     return (
-      <div class="banner is-stopped" role="alert">
-        {mark}
-        <div class="words">
-          <div class="title">Stopped. Nobody else was approved.</div>
-          <div class="detail">{run.message}</div>
-        </div>
-        <div class="actions">
-          <button type="button" class="primary" onClick={actions.saveAndApproveAll}>
-            Try again
-          </button>
-          <button type="button" class="quiet" onClick={actions.dismissResult}>
-            Close
-          </button>
-          <SettingsButton onClick={actions.openSettings} />
-        </div>
-      </div>
+      <BannerFrame
+        {...frame}
+        isStopped
+        role="alert"
+        title="Stopped. Nobody else was approved."
+        detail={run.message}
+        actions={
+          <>
+            <button type="button" class="primary" onClick={actions.saveAndApproveAll}>
+              Try again
+            </button>
+            <button type="button" class="quiet" onClick={actions.dismissResult}>
+              OK
+            </button>
+            <SettingsButton onClick={actions.openSettings} />
+          </>
+        }
+      />
     );
   }
 
   if (run.kind === 'finished') {
     return (
-      <div class="banner" role="status">
-        {mark}
-        <div class="words">
-          <div class="title">Done{practiceChip}</div>
-          <div class="detail">{tallyWords(tally)}.</div>
-        </div>
-        <div class="actions">
-          <button type="button" class="quiet" onClick={actions.dismissResult}>
-            OK
-          </button>
-          <SettingsButton onClick={actions.openSettings} />
-        </div>
-      </div>
+      <BannerFrame
+        {...frame}
+        role="status"
+        title={<>Done{practiceChip}</>}
+        detail={`${tallyWords(tally)}.`}
+        actions={
+          <>
+            <button type="button" class="quiet" onClick={actions.dismissResult}>
+              OK
+            </button>
+            <SettingsButton onClick={actions.openSettings} />
+          </>
+        }
+      />
     );
   }
 
   if (!isReadyToSave(group)) {
     return (
-      <div class="banner">
-        {mark}
-        <div class="words">
-          <div class="title">Save these members' answers as you approve them</div>
-          <div class="detail">Choose where they go (a Google Sheet, an email list, any web address). It takes a minute.</div>
-        </div>
-        <div class="actions">
+      <BannerFrame
+        {...frame}
+        title="Save these members' answers as you approve them"
+        detail="Choose where they go (a Google Sheet, an email list, any web address). It takes a minute."
+        actions={
           <button type="button" class="primary" onClick={actions.openSettings}>
             Set up this group
           </button>
-        </div>
-      </div>
+        }
+      />
     );
   }
 
   const isApprovingByItself = group.automation.approvesByItself;
   return (
-    <div class="banner">
-      {mark}
-      <div class="words">
-        <div class="title">
+    <BannerFrame
+      {...frame}
+      title={
+        <>
           {requestsOnPage === 0 ? 'No member requests right now' : `${people(requestsOnPage)} waiting on this page`}
           {practiceChip}
           {isApprovingByItself && !state.isByItselfPaused ? <span class="chip">Approving by itself</span> : null}
           {isApprovingByItself && state.isByItselfPaused ? <span class="chip">Paused after a failure</span> : null}
-        </div>
-        <div class="detail">
-          {isApprovingByItself && state.isByItselfPaused
-            ? 'Approving by itself waits until you press Save & approve all.'
-            : 'Each person is saved first and approved only if that worked.'}
-        </div>
-      </div>
-      <div class="actions">
-        <button type="button" class="primary" disabled={requestsOnPage === 0} onClick={actions.saveAndApproveAll}>
-          {group.isPracticeRun ? 'Save all (practice)' : 'Save & approve all'}
-        </button>
-        <SettingsButton onClick={actions.openSettings} />
-      </div>
-    </div>
+        </>
+      }
+      detail={
+        isApprovingByItself && state.isByItselfPaused
+          ? 'Approving by itself waits until you press Save & approve all.'
+          : 'Each person is saved first and approved only if that worked.'
+      }
+      actions={
+        <>
+          <button type="button" class="primary" disabled={requestsOnPage === 0} onClick={actions.saveAndApproveAll}>
+            {group.isPracticeRun ? 'Save all (practice)' : 'Save & approve all'}
+          </button>
+          <SettingsButton onClick={actions.openSettings} />
+        </>
+      }
+    />
   );
 }

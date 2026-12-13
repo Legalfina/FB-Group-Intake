@@ -70,6 +70,27 @@ export type Row = RowValue[];
 
 // ---- Destinations -------------------------------------------------------------------------------------------------
 
+/** The last time the owner pressed Test on a destination, and what came of it. Shown on the options page. */
+export interface TestRecord {
+  works: boolean;
+  /** What the test said ("Connected to Mailchimp (Members)", or what went wrong). */
+  message: string;
+  testedAt: string;
+  /**
+   * A short fingerprint of the setup's connection details when it was tested (src/options/destination-health.ts).
+   * A test of an old key or address says nothing about a new one, so a different fingerprint means "not tested".
+   */
+  connection: string;
+}
+
+/** What every destination has, whatever its kind. */
+interface DestinationBasics {
+  id: string;
+  /** A destination that is off is skipped when saving. */
+  isOn: boolean;
+  lastTest?: TestRecord;
+}
+
 /**
  * The two ways to write to a Google Sheet:
  *   appsScript  a small script the owner pastes into their own sheet (any sheet they already have);
@@ -77,10 +98,8 @@ export type Row = RowValue[];
  */
 export type GoogleSheetMethod = 'appsScript' | 'signIn';
 
-export interface GoogleSheetSetup {
+export interface GoogleSheetSetup extends DestinationBasics {
   kind: 'googleSheet';
-  id: string;
-  isOn: boolean;
   method: GoogleSheetMethod;
   /** signIn: the address of the sheet the extension made. */
   sheetAddress: string;
@@ -96,10 +115,8 @@ export type WebAddressFormat = 'json' | 'form' | 'addressOnly';
 /** Automation tools whose "catch a webhook" step a web address destination is set up for, with their own steps. */
 export type WebAddressPreset = 'zapier' | 'make' | 'n8n' | 'pabbly' | 'other';
 
-export interface WebAddressSetup {
+export interface WebAddressSetup extends DestinationBasics {
   kind: 'webAddress';
-  id: string;
-  isOn: boolean;
   /** Which tool the address comes from, for the setup steps shown. Missing on setups made before 1.3 = 'other'. */
   preset?: WebAddressPreset;
   /** Shown in lists and messages ("Zapier", "Our CRM"). */
@@ -120,10 +137,8 @@ export type ServiceId = 'mailchimp' | 'mailerlite' | 'brevo' | 'kit' | 'activeca
  * A tool reached with the owner's own API key. Nothing here is ours: the key is made in the owner's account, kept
  * in this browser only, and sent only to that tool.
  */
-export interface ServiceSetup {
+export interface ServiceSetup extends DestinationBasics {
   kind: 'service';
-  id: string;
-  isOn: boolean;
   service: ServiceId;
   /** What the tool asks for to connect, by the tool's own field keys (apiKey, accountUrl, locationId…). */
   credentials: Record<string, string>;
@@ -144,10 +159,8 @@ export interface ServiceSetup {
 export type ChatPlatform = 'slack' | 'discord' | 'googleChat' | 'teams';
 
 /** A message in a team chat for every person saved. Reached with an incoming webhook address: no key. */
-export interface ChatSetup {
+export interface ChatSetup extends DestinationBasics {
   kind: 'chat';
-  id: string;
-  isOn: boolean;
   platform: ChatPlatform;
   webhookUrl: string;
   /** Put the person's answers in the message, not just their name and email. */

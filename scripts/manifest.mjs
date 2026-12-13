@@ -9,6 +9,10 @@
 //   manifestKey     MANIFEST_KEY      the extension's public key, so an unpacked copy gets the same id as the published
 //                                     one (Google's client is tied to that id). Empty = Chrome picks an id.
 // Neither is secret. docs/forking.md says where each comes from.
+//
+// And one that only a build server gives:
+//   version         EXTENSION_VERSION the version the publish workflow picked for this release
+//                                     (scripts/next-version.mjs). Empty = the one in src/manifest.json.
 
 /** The copy's settings: the committed file's, the local file's on top, the environment's on top of both. */
 export function copySettings(fileSettings, localSettings, environment) {
@@ -17,7 +21,9 @@ export function copySettings(fileSettings, localSettings, environment) {
   const pick = (name, environmentName) => (environment[environmentName] || local[name] || committed[name] || '').trim();
   return {
     googleClientId: pick('googleClientId', 'GOOGLE_CLIENT_ID'),
-    manifestKey: pick('manifestKey', 'MANIFEST_KEY')
+    manifestKey: pick('manifestKey', 'MANIFEST_KEY'),
+    // Not from the settings files: a release's version is picked when it is published, never kept in a file.
+    version: (environment.EXTENSION_VERSION ?? '').trim()
   };
 }
 
@@ -36,6 +42,10 @@ export function manifestFor(template, settings) {
 
   if (settings.manifestKey.length > 0) {
     manifest.key = settings.manifestKey;
+  }
+
+  if (settings.version.length > 0) {
+    manifest.version = settings.version;
   }
   return manifest;
 }

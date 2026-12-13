@@ -53,5 +53,5 @@ To use a sheet you already have, choose **Your own sheet** instead.
 ## Don't rename headings in the sheet
 
 The extension finds its columns by their headings. If you rename one in the sheet, the next person gets a new
-column under the old name. Rename the column in the extension instead (Step 1 of the group's setup); the sheet then
+column under the old name. Rename the column in the extension instead (the group's "Answers to save" page); the sheet then
 gets a new column under the new name, and the earlier rows stay under the old heading.

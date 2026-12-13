@@ -1,5 +1,8 @@
 // Help, privacy in plain words, and where the code lives.
 import type { JSX } from 'preact';
+import { Bug, Code, ExternalLink, Hammer, LifeBuoy, Lightbulb, Lock, Route } from 'lucide-preact';
+import { Card, PageHeader } from './controls';
+import { IconTile } from './icons';
 import { ADD_DESTINATION_GUIDE_ADDRESS, PRIVACY_ADDRESS, REPORT_PROBLEM_ADDRESS, SOURCE_CODE_ADDRESS, SUGGEST_INTEGRATION_ADDRESS, TOOL_PAGE_ADDRESS } from './links';
 
 export function AboutPage(): JSX.Element {
@@ -7,65 +10,62 @@ export function AboutPage(): JSX.Element {
 
   return (
     <div class="page">
-      <header class="page-head">
-        <div class="page-title">
-          <h1>Help and open source</h1>
-        </div>
-      </header>
+      <PageHeader picture={<IconTile icon={LifeBuoy} size={48} />} title="Help" lead={`FB Group Intake ${version}: free and open source, by Legalfina.`} />
 
-      <section class="step">
-        <h2>How it works</h2>
-        <ol class="steps">
-          <li>Open your Facebook group's member requests page. The group shows up in this page's sidebar by itself.</li>
-          <li>Choose what to save and where: a Google Sheet, any web address, or both.</li>
-          <li>
-            Back on Facebook, press <strong>Save &amp; approve</strong> on one person, or <strong>Save &amp; approve all</strong> in the banner
-            at the bottom of the page.
-          </li>
-        </ol>
-        <p>
-          Each person is saved first and approved only if every destination took them. If anything fails, approving stops and the banner
-          says why.
-        </p>
-      </section>
+      <div class="help-grid">
+        <Card title="How it works" icon={Route}>
+          <ol class="steps">
+            <li>Open your group's member requests on Facebook. The group shows up here by itself.</li>
+            <li>Choose what to save, and add a place to save it: a sheet, an email list, a CRM, a chat.</li>
+            <li>
+              On Facebook, press <strong>Save &amp; approve</strong> on a person, or <strong>Save &amp; approve all</strong> in the banner.
+            </li>
+          </ol>
+          <p class="hint">Each person is saved first and approved only if every place took them. If anything fails, approving stops and says why.</p>
+        </Card>
 
-      <section class="step">
-        <h2>Your members' privacy</h2>
-        <ul class="plain-list">
-          <li>Your setup and the history of saved people are kept in this browser only.</li>
-          <li>A person's answers are sent only to the destinations you set up, and only when you approve them.</li>
-          <li>Nothing is ever sent to Legalfina, or to anyone else you didn't choose.</li>
-          <li>There are no ads, no analytics and no tracking in this extension.</li>
-        </ul>
-        <p>
-          <a href={PRIVACY_ADDRESS} target="_blank" rel="noreferrer">
-            Read the full privacy policy
+        <Card title="Your members' privacy" icon={Lock}>
+          <ul class="plain-list">
+            <li>Your setup and history stay in this browser.</li>
+            <li>Answers go only to the places you set up, only when you approve.</li>
+            <li>Nothing is ever sent to Legalfina.</li>
+            <li>No ads, no analytics, no tracking.</li>
+          </ul>
+          <a class="link-button" href={PRIVACY_ADDRESS} target="_blank" rel="noreferrer">
+            The full privacy policy
+            <ExternalLink size={14} strokeWidth={2.25} aria-hidden="true" />
           </a>
-        </p>
-      </section>
+        </Card>
+      </div>
 
-      <section class="step">
-        <h2>Free and open source</h2>
+      <Card title="Free and open source" icon={Code}>
         <p>
-          FB Group Intake is made by <a href={TOOL_PAGE_ADDRESS} target="_blank" rel="noreferrer">Legalfina</a> and is free for everyone. All of its code is public, so anyone can check what it does with their members' answers, or change it.
+          Made by{' '}
+          <a href={TOOL_PAGE_ADDRESS} target="_blank" rel="noreferrer">
+            Legalfina
+          </a>{' '}
+          and free for everyone. All of its code is public, so anyone can check what it does with their members' answers, or change it.
         </p>
         <div class="link-row">
           <a class="button is-primary" href={SUGGEST_INTEGRATION_ADDRESS} target="_blank" rel="noreferrer">
+            <Lightbulb size={16} strokeWidth={2.25} aria-hidden="true" />
             Suggest an integration
           </a>
           <a class="button is-quiet" href={SOURCE_CODE_ADDRESS} target="_blank" rel="noreferrer">
-            See the code on GitHub
+            <Code size={16} strokeWidth={2.25} aria-hidden="true" />
+            The code on GitHub
           </a>
           <a class="button is-quiet" href={ADD_DESTINATION_GUIDE_ADDRESS} target="_blank" rel="noreferrer">
-            Build an integration yourself
+            <Hammer size={16} strokeWidth={2.25} aria-hidden="true" />
+            Build an integration
           </a>
           <a class="button is-quiet" href={REPORT_PROBLEM_ADDRESS} target="_blank" rel="noreferrer">
+            <Bug size={16} strokeWidth={2.25} aria-hidden="true" />
             Report a problem
           </a>
         </div>
-        <p class="hint">Version {version}. Not affiliated with or endorsed by Meta. Facebook is a trademark of Meta Platforms, Inc.</p>
-      </section>
-
+        <p class="hint">Not affiliated with or endorsed by Meta. Facebook is a trademark of Meta Platforms, Inc.</p>
+      </Card>
     </div>
   );
 }

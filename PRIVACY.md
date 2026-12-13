@@ -1,6 +1,6 @@
 # Privacy policy: FB Group Intake
 
-Last updated: December 12, 2026 (version 1.3)
+Last updated: December 13, 2026 (version 1.3)
 
 FB Group Intake is a Chrome extension made by Legalfina. It helps the admins of a Facebook group
 save the answers people give when they ask to join. This page says exactly what it does with that information.
@@ -18,6 +18,10 @@ On a Facebook group's Member requests page (and on no other page), it reads what
 each person asking to join: their name, their profile link, their answers to your membership questions and the
 short facts on their card. It does not read your messages, your feed, your friends, your password or anything on
 any other site.
+
+On a Facebook group's other pages, it looks only at the page's address and title, to tell which group it is, so
+its window can open there and offer to add the group. It keeps nothing from them unless you add the group: then
+it keeps the group's name and address with your setup.
 
 ## Where that information goes
 
@@ -62,7 +66,7 @@ and follow the email and privacy laws that apply to you.
 
 | Permission | Why |
 | --- | --- |
-| facebook.com | To read member requests and press Approve on your group's Member requests page. |
+| facebook.com | To read member requests and press Approve on your group's Member requests page, and to tell which group a Facebook tab shows, so the extension's window can offer to add it. |
 | Storage | To keep your setup and history in this browser. |
 | Identity | Only for "Sign in with Google" (Chrome's own sign-in for extensions). |
 | Other sites, one at a time | Asked only when you add a destination, and only for that destination's site. |

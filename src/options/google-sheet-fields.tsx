@@ -5,8 +5,9 @@ import appsScriptCode from '../../google-apps-script/Code.gs';
 import { GOOGLE_SIGN_IN_SITES, signedInEmail, signInAvailability, signInWithGoogle, signOutOfGoogle, whySignInIsMissing } from '../destinations/google-sheet/google-account';
 import { makeNewSheet } from '../destinations/google-sheet/signed-in';
 import type { GoogleSheetMethod, GoogleSheetSetup, GroupSetup, Settings } from '../shared/types';
-import { BusyButton, Field, TextBox } from './controls';
-import type { ChangeDestination } from './destinations-section';
+import { Copy, CopyCheck, ExternalLink, FileCode, LogIn } from 'lucide-preact';
+import { BusyButton, Field, Footnote, HowTo, TextBox } from './controls';
+import type { ChangeDestination } from './place-page';
 import { SHEETS_GUIDE_ADDRESS } from './links';
 
 interface FieldsProps {
@@ -16,9 +17,9 @@ interface FieldsProps {
   change: ChangeDestination<GoogleSheetSetup>;
 }
 
-const METHODS: { value: GoogleSheetMethod; title: string; tag: string; lead: string }[] = [
-  { value: 'appsScript', title: 'Your own sheet', tag: 'Any sheet', lead: 'Paste a small script into a sheet you already have. Nothing passes through anyone else.' },
-  { value: 'signIn', title: 'Sign in with Google', tag: 'Chrome only', lead: 'The extension makes a new, private sheet in your Google Drive.' }
+const METHODS: { value: GoogleSheetMethod; title: string; tag: string; lead: string; icon: typeof FileCode }[] = [
+  { value: 'appsScript', title: 'Your own sheet', tag: 'Any sheet', lead: 'Paste a small script into a sheet you have.', icon: FileCode },
+  { value: 'signIn', title: 'Sign in with Google', tag: 'Chrome only', lead: 'Makes a new, private sheet in your Drive.', icon: LogIn }
 ];
 
 function SignInSteps({ group, setup, change }: FieldsProps): JSX.Element {
@@ -74,9 +75,9 @@ function SignInSteps({ group, setup, change }: FieldsProps): JSX.Element {
   if (email === null) {
     return (
       <>
-        <p>
-          Sign in and the extension makes a new sheet in your Google Drive. It can only see and edit the sheets it made itself, never the
-          rest of your Drive. Chrome uses the Google account this browser is signed in with.
+        <p class="hint">
+          It can only see the sheets it makes itself, never the rest of your Drive. Chrome uses the Google account this browser is signed in
+          with.
         </p>
         <BusyButton label="Sign in with Google" busyLabel="Waiting for Google…" look="primary" onClick={signIn} />
         {problem ? <p class="test-result is-bad">{problem}</p> : null}
@@ -116,15 +117,18 @@ function AppsScriptSteps({ setup, change }: FieldsProps): JSX.Element {
     setWasCopied(true);
   };
 
+  const hasAddress = setup.scriptAddress.trim().length > 0;
   return (
     <>
+      <HowTo title="How to connect your sheet (2 minutes)" isOpenAtFirst={!hasAddress}>
       <ol class="steps">
         <li>
           Open your Google Sheet, then <strong>Extensions → Apps Script</strong>.
         </li>
         <li>
           Delete what is there and paste our script:{' '}
-          <button type="button" class="button is-quiet" onClick={() => void copyScript()}>
+          <button type="button" class="button is-quiet is-small" onClick={() => void copyScript()}>
+            {wasCopied ? <CopyCheck size={15} strokeWidth={2.25} aria-hidden="true" /> : <Copy size={15} strokeWidth={2.25} aria-hidden="true" />}
             {wasCopied ? 'Copied' : 'Copy the script'}
           </button>
         </li>
@@ -134,18 +138,12 @@ function AppsScriptSteps({ setup, change }: FieldsProps): JSX.Element {
         </li>
         <li>Copy the web app address it shows, paste it below and press Test.</li>
       </ol>
-      <Field
-        label="Web app address"
-        hint={
-          <>
-            It starts with https://script.google.com/macros/s/ and ends with /exec. Keep it to yourself: it lets its holder add rows to this
-            sheet.{' '}
-            <a href={SHEETS_GUIDE_ADDRESS} target="_blank" rel="noreferrer">
-              Steps with pictures
-            </a>
-          </>
-        }
-      >
+      <a class="link-button with-icon" href={SHEETS_GUIDE_ADDRESS} target="_blank" rel="noreferrer">
+        Steps with pictures
+        <ExternalLink size={14} strokeWidth={2.25} aria-hidden="true" />
+      </a>
+      </HowTo>
+      <Field label="Web app address" hint="Ends with /exec. Keep it to yourself: it lets its holder add rows to this sheet.">
         <TextBox
           value={setup.scriptAddress}
           kind="url"
@@ -171,10 +169,13 @@ export function GoogleSheetFields(props: FieldsProps): JSX.Element {
               checked={setup.method === method.value}
               onChange={() => change(stored => (stored.method = method.value))}
             />
-            <span class="method-title">
-              {method.title} <span class="method-tag">{method.tag}</span>
+            <method.icon size={20} strokeWidth={2} class="method-icon" aria-hidden="true" />
+            <span class="method-words">
+              <span class="method-title">
+                {method.title} <span class="method-tag">{method.tag}</span>
+              </span>
+              <span class="hint">{method.lead}</span>
             </span>
-            <span class="hint">{method.lead}</span>
           </label>
         ))}
       </div>
@@ -182,13 +183,12 @@ export function GoogleSheetFields(props: FieldsProps): JSX.Element {
       {setup.method === 'signIn' ? <SignInSteps {...props} /> : null}
       {setup.method === 'appsScript' ? <AppsScriptSteps {...props} /> : null}
 
-      <Field label="Tab (optional)" hint="The name of the tab inside the spreadsheet. Empty means the first tab.">
+      <Field label="Tab (optional)" hint="Empty means the first tab.">
         <TextBox value={setup.tabName} placeholder="Sheet1" onChange={tabName => change(stored => (stored.tabName = tabName.trim()))} />
       </Field>
-      <p class="hint">
-        Each person is a new row below the last one: rows, headings and formulas already in the sheet are never changed. A person whose
-        duplicate check value is already in the sheet is not added again.
-      </p>
+      <Footnote>
+        Each person is a new row below the last. Rows, headings and formulas already there are never changed, and nobody is added twice.
+      </Footnote>
     </>
   );
 }

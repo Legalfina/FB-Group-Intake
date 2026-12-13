@@ -77,6 +77,21 @@ export function findGroup(settings: Settings, groupKey: string): GroupSetup | un
   return settings.groups.find(group => group.groupKey === groupKey);
 }
 
+/**
+ * Gives a group a setup of its own, shown on the options page from then on. A group added already is left as it is
+ * (the popup's "Add this group" and the member requests page may both add the same group at once). Returns the
+ * group's setup as saved.
+ */
+export async function addGroupIfNew(groupKey: string, groupName: string): Promise<GroupSetup | undefined> {
+  const saved = await changeSettings(current => {
+    const isStillNew = findGroup(current, groupKey) == null;
+    if (isStillNew) {
+      current.groups.push(newGroupSetup(groupKey, groupName));
+    }
+  });
+  return findGroup(saved, groupKey);
+}
+
 export async function loadHistory(): Promise<HistoryEntry[]> {
   const stored = await chrome.storage.local.get(HISTORY_KEY);
   return (stored[HISTORY_KEY] as HistoryEntry[] | undefined) ?? [];

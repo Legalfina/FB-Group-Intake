@@ -31,8 +31,9 @@ It is not affiliated with or endorsed by Meta. Facebook is a trademark of Meta P
 
 1. Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/fb-group-intake/olcbjhbjkllgjpeiblicogkgphjdoank), or load it yourself (see "Install it without the store"
    below).
-2. Open your group's **Member requests** page on Facebook. The group shows up in the extension's settings with its
-   questions already listed.
+2. Open your group on Facebook. The extension's window opens by itself and offers **Add this group** (or, once the
+   group is added, **View Group Intake settings**). Opening the group's **Member requests** page adds it too, and
+   lists its membership questions in the settings.
 3. In the settings, choose what to save and where, and press **Test** on each destination.
 4. Back on Facebook, press **Save & approve** on one person or **Save & approve all** in the banner at the bottom.
 
@@ -114,6 +115,13 @@ npm test             # unit tests
 npm run check        # types + tests + build, what a pull request must pass
 npm run zip          # the zip the Chrome Web Store takes
 ```
+
+## Publishing a new version
+
+Push to `main`. When the push changes the extension, a GitHub Actions workflow runs the checks, gives it the next
+minor version (1.3.1 → 1.4.0 → 1.5.0), uploads it to the Chrome Web Store, submits it for review and makes the GitHub
+release; there is no version to raise by hand. Pushes that change only docs are checked, not released. The one-time
+setup (a Google Cloud service account and a few repository secrets) is in [docs/publishing.md](docs/publishing.md).
 
 ## How it is built
 

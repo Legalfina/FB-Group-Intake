@@ -67,8 +67,8 @@ If you publish your copy anywhere, give it **your own name and icon**. "FB Group
 Legalfina logo are not part of the MIT license (see [LICENSE](../LICENSE)), and people must be able to tell your
 extension from ours. Change:
 
-- the name in `src/manifest.json`, `src/options/options.html`, `src/popup/popup.html`, and the brand line in
-  `src/options/options.tsx` and `src/popup/popup.tsx`;
+- the name in `src/manifest.json`, `src/options/options.html`, `src/popup/popup.html`, and the logo in
+  `src/options/wordmark.tsx` (its blue "FB" box and font are the `.wordmark` rules in `src/options/options.css`);
 - the icon: `src/images/mark.svg` and the PNGs in `src/icons/`;
 - the links to Legalfina's pages in `src/options/links.ts`;
 - the store texts in `store/`.

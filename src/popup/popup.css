@@ -64,6 +64,36 @@ body {
   color: var(--muted);
 }
 
+/* The panel for the group the tab shows: "Add this group", or its settings. */
+.popup-this-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 12px 14px 14px;
+}
+
+.popup-this-group .button {
+  margin-top: 9px;
+}
+
+.popup-label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.popup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .popup .button {
   justify-content: center;
 }

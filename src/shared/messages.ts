@@ -14,6 +14,14 @@ export interface OpenOptionsMessage {
   groupKey?: string;
 }
 
+/**
+ * The tab the owner is looking at just arrived at a Facebook group: open the toolbar popup over it, which offers to
+ * add the group, or to open its settings when it is added already.
+ */
+export interface OpenPopupMessage {
+  type: 'openPopup';
+}
+
 /** The person behind a history entry was approved on Facebook. */
 export interface MarkApprovedMessage {
   type: 'markApproved';
@@ -29,7 +37,7 @@ export interface ResendEntryMessage {
 /** What "Send again" came to: saved everywhere now, or the first refusal again. */
 export type ResendAnswer = { status: 'saved' } | { status: 'failed'; message: string };
 
-export type Message = SavePersonMessage | OpenOptionsMessage | MarkApprovedMessage | ResendEntryMessage;
+export type Message = SavePersonMessage | OpenOptionsMessage | OpenPopupMessage | MarkApprovedMessage | ResendEntryMessage;
 
 /** What became of one person. */
 export type SavePersonAnswer =
@@ -44,7 +52,7 @@ export type SavePersonAnswer =
 
 export function sendMessage(message: SavePersonMessage): Promise<SavePersonAnswer>;
 export function sendMessage(message: ResendEntryMessage): Promise<ResendAnswer>;
-export function sendMessage(message: OpenOptionsMessage | MarkApprovedMessage): Promise<void>;
+export function sendMessage(message: OpenOptionsMessage | OpenPopupMessage | MarkApprovedMessage): Promise<void>;
 export function sendMessage(message: Message): Promise<unknown> {
   return chrome.runtime.sendMessage(message);
 }

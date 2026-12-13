@@ -11,14 +11,17 @@ So the page-reading code (`src/facebook/`) follows three rules.
 
 | Step | First way | Fallback |
 | --- | --- | --- |
-| Is this the member requests page? (`page-info.ts`) | The address: `/groups/<group>/member-requests` and the names Facebook used before | none: on any other page the extension does nothing, on purpose (pending posts also have Approve buttons) |
+| Is this a group's page, and is it the member requests page? (`page-info.ts`) | The address: `/groups/<group>/…` for a group (not Facebook's own `/groups/feed/`, `/groups/discover/` and the like), `/groups/<group>/member-requests` and the names Facebook used before for its member requests | none: on a group's other pages the extension only opens its popup, and on every other page it does nothing, on purpose (pending posts also have Approve buttons) |
 | Find each request (`request-cards.ts`) | Every `[role="article"]` that names a person and has Approve and Decline | Start at each Approve button and climb to the biggest box that holds only that button |
 | Find Approve and Decline (`action-buttons.ts`) | The words on the buttons, in the languages listed in `action-words.ts` | Their order: Approve is the first worded button, Decline the second |
 | Read the answers (`read-request.ts`) | One `<li>` per question: the first piece of text is the question, the rest the answer | Any text that ends in a question mark is a question, the text after it its answer |
 | Confirm an approval (`press-button.ts`) | The pressed button leaves the page | none: if it stays, the run stops and says so |
+| Put our button beside Approve and Decline (`action-bar.ts`) | The smallest box holding both buttons, if it is inside the card and names no person: our button goes first in it, and Approve, Decline and the boxes between them and the bar get inline `min-width: 0`, `width: auto`, `flex: 0 0 auto` (with `!important`) so they are only as wide as their words; the bar gets `width: auto` and `justify-content: flex-end` so it holds all of them at its far end. Switching the group off takes those styles off again | Our button in a row at the end of the card, Facebook's buttons untouched |
 
 What the extension draws itself (the banner, each card's button) lives in shadow roots, so Facebook's styles cannot
-change it and a redesign cannot hide it.
+change it and a redesign cannot hide it. The one thing it changes on Facebook's own elements is the width styles
+above; the one thing it reads of Facebook's look is the Approve button's font, text color, height and corners
+(`src/content/ui/page-look.ts`), so our button matches it.
 
 ## When Facebook changes and something breaks
 

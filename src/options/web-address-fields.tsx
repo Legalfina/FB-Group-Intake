@@ -2,8 +2,8 @@ import type { JSX } from 'preact';
 import type { GroupSetup, WebAddressFormat, WebAddressPreset, WebAddressSetup } from '../shared/types';
 import { BrandMark } from './brand-mark';
 import { PRESET_BRANDS } from './brands';
-import { Field, TextBox } from './controls';
-import type { ChangeDestination } from './destinations-section';
+import { Field, Footnote, HowTo, TextBox } from './controls';
+import type { ChangeDestination } from './place-page';
 
 const FORMATS: { value: WebAddressFormat; label: string }[] = [
   { value: 'json', label: 'JSON (most webhooks: Zapier, Make, n8n)' },
@@ -85,11 +85,13 @@ export function WebAddressFields(props: { group: GroupSetup; setup: WebAddressSe
       </div>
 
       {preset.steps.length > 0 ? (
-        <ol class="steps">
-          {preset.steps.map(step => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+        <HowTo title={`How to get the ${preset.name} address`} isOpenAtFirst={setup.address.trim().length === 0}>
+          <ol class="steps">
+            {preset.steps.map(step => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </HowTo>
       ) : null}
 
       {isPreset ? null : (
@@ -102,7 +104,7 @@ export function WebAddressFields(props: { group: GroupSetup; setup: WebAddressSe
         label={isPreset ? `${preset.name} webhook address` : 'Web address'}
         hint={
           isPreset ? (
-            `Paste the address ${preset.name} gave you. Each person is sent there with every column, named as in Step 1.`
+            `Each person is sent there with every column, named as on the Answers page.`
           ) : (
             <>
               Each person is sent here. To put a value into the address itself, write its column name in double braces, like{' '}
@@ -155,7 +157,7 @@ export function WebAddressFields(props: { group: GroupSetup; setup: WebAddressSe
       )}
 
       {isPreset ? null : (
-        <Field label="Extra headers (optional)" hint="One per line, like  Authorization: Bearer abc123. They are kept in this browser only.">
+        <Field label="Extra headers (optional)" hint="One per line, like  Authorization: Bearer abc123. Kept in this browser only.">
           <textarea
             class="text-box is-wide"
             rows={2}
@@ -169,10 +171,10 @@ export function WebAddressFields(props: { group: GroupSetup; setup: WebAddressSe
         </Field>
       )}
 
-      <p class="hint">
+      <Footnote>
         Test sends one made-up person (test@example.com), never a real member. Any answer in the 200s counts as saved; anything else stops
         the approving.
-      </p>
+      </Footnote>
     </>
   );
 }

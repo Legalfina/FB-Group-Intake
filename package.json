@@ -31,6 +31,7 @@
     "vitest": "^2.1.8"
   },
   "dependencies": {
+    "lucide-preact": "^1.91.0",
     "preact": "^10.25.1",
     "simple-icons": "^16.40.0"
   }

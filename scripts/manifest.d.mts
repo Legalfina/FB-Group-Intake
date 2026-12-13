@@ -2,11 +2,19 @@
 export interface CopySettings {
   googleClientId: string;
   manifestKey: string;
+  /** Empty = the template's own version. */
+  version: string;
+}
+
+/** What extension.config.json and extension.config.local.json may hold. */
+export interface FileSettings {
+  googleClientId?: string;
+  manifestKey?: string;
 }
 
 export function copySettings(
-  fileSettings: Partial<CopySettings> | undefined,
-  localSettings: Partial<CopySettings> | undefined,
+  fileSettings: FileSettings | undefined,
+  localSettings: FileSettings | undefined,
   environment: Record<string, string | undefined>
 ): CopySettings;
 

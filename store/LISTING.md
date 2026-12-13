@@ -59,7 +59,7 @@ Made by Legalfina. Not affiliated with or endorsed by Meta. Facebook is a tradem
 | Store field | File |
 | --- | --- |
 | Store icon, 128x128 | `../src/icons/icon-128.png` |
-| Screenshots, 1280x800 | `screenshots/1-what-to-save.png` … `5-history.png` |
+| Screenshots, 1280x800 | `screenshots/1-overview.png` … `5-on-the-member-requests-page.png` |
 | Small promo tile, 440x280 | `promo-small-440x280.png` |
 | Marquee promo tile, 1400x560 | `promo-marquee-1400x560.png` |
 
@@ -79,7 +79,7 @@ The screenshots show made-up people only.
 
 | Permission | Justification |
 | --- | --- |
-| Host permission `https://*.facebook.com/*` | The extension reads member requests on the user's group's Member requests page and presses Approve there. It acts on that page only. |
+| Host permission `https://*.facebook.com/*` | The extension reads member requests on the user's group's Member requests page and presses Approve there. On a group's other pages it reads only the address and the tab's title, to open its popup offering to add that group (or to open its settings). It reads and changes nothing else on Facebook. |
 | `storage` | Keeps the user's setup (groups, columns, destinations, rules) and the history of saved people in the browser. |
 | `identity` (only in a package built with a Google client; without one the build leaves it out) | Only for the optional "Sign in with Google" (Chrome's own sign-in for extensions), which lets the extension write to a Google Sheet it made in the user's Drive. Scopes: `drive.file` (only files it made) and `userinfo.email` (to show who is signed in). |
 | Optional host permissions `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*` | Nothing is granted at install. When the user adds a destination (their Google Apps Script, their CRM's webhook, a server on their own computer), the extension asks for that one site, at that moment, so it can send the row there. |
@@ -116,8 +116,10 @@ To release an update:
 
 ## A note on the name and icon
 
-"FB" and the icon's blue "f" both point at Facebook. The store's reviewers, and Meta's brand rules, sometimes object
-to a product name or icon that uses another company's mark. If a review asks for a change, the usual accepted form
-is "Group Intake for Facebook" with an icon without the "f": the name is in `src/manifest.json`, the options and
-popup pages and their titles; the badge is the blue circle and white path in `src/images/mark.svg` (and the PNGs in
-`src/icons/` made from it).
+"FB", the logo's Facebook-blue "FB" box and the icon's blue "f" all point at Facebook. The store's reviewers, and
+Meta's brand rules, sometimes object to a product name or icon that uses another company's mark. If a review asks for
+a change, the usual accepted form is "Group Intake for Facebook" with an icon without the "f", and a logo without the
+blue box: the name is in `src/manifest.json` and the options and popup pages' titles; the logo (the name in its box,
+font Bricolage Grotesque from `src/fonts/`) is `src/options/wordmark.tsx` and the `.wordmark` rules in
+`src/options/options.css`, and the promo tiles show it too; the badge is the blue circle and white path in
+`src/images/mark.svg` (and the PNGs in `src/icons/` made from it).

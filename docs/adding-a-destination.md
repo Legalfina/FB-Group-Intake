@@ -37,8 +37,10 @@ to `test/services/services.test.ts`: a new person, someone already there (no wri
    - `test` – check the setup works. If the tool cannot be checked without writing, send the made-up `sample`
      person, never a real one.
 3. **List it** in `src/destinations/index.ts`.
-4. **Give it a form** on the options page: a `<Name>Fields` component beside `web-address-fields.tsx`, a card in
-   `KINDS` and the `titleOf` / `pictureOf` switches in `destinations-section.tsx`.
+4. **Give it a page** in the options: a `<Name>Fields` component beside `web-address-fields.tsx`, drawn by
+   `place-page.tsx`; an entry in `destination-options.ts` (the "Add a place" list) with its tile in `brands.ts`; and
+   its connection details in `connectionDetails` (`destination-health.ts`), so a changed key or address shows as
+   "not tested" again.
 5. **Test it** in `test/destinations/`: what it sends, how it reads "already there", and that a refusal comes
    back as a failure with a useful message.
 

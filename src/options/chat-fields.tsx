@@ -3,8 +3,8 @@
 import type { JSX } from 'preact';
 import { CHAT_PLATFORMS } from '../destinations/chat';
 import type { ChatPlatform, ChatSetup } from '../shared/types';
-import { Field, Switch, TextBox } from './controls';
-import type { ChangeDestination } from './destinations-section';
+import { Field, Footnote, HowTo, Switch, TextBox } from './controls';
+import type { ChangeDestination } from './place-page';
 
 const STEPS: Record<ChatPlatform, string[]> = {
   slack: [
@@ -30,12 +30,14 @@ export function ChatFields({ setup, change }: { setup: ChatSetup; change: Change
   const platform = CHAT_PLATFORMS[setup.platform];
   return (
     <>
-      <ol class="steps">
-        {STEPS[setup.platform].map(step => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-      <Field label="Webhook address" hint="Anyone with this address can post in the channel: keep it to yourself. It stays in this browser.">
+      <HowTo title={`How to get the ${platform.name} webhook address`} isOpenAtFirst={setup.webhookUrl.trim().length === 0}>
+        <ol class="steps">
+          {STEPS[setup.platform].map(step => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </HowTo>
+      <Field label="Webhook address" hint="Anyone with it can post in the channel: keep it to yourself.">
         <TextBox
           value={setup.webhookUrl}
           kind="url"
@@ -50,7 +52,7 @@ export function ChatFields({ setup, change }: { setup: ChatSetup; change: Change
         hint="Off: only their name and email, for a channel more people can see."
         onChange={includesAnswers => change(stored => (stored.includesAnswers = includesAnswers))}
       />
-      <p class="hint">A message is posted for each person saved. Test posts one test message.</p>
+      <Footnote>A message is posted for each person saved. Test posts one test message.</Footnote>
     </>
   );
 }

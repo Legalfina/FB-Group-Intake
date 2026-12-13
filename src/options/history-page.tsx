@@ -5,7 +5,9 @@ import { useState } from 'preact/hooks';
 import { sendMessage } from '../shared/messages';
 import { changeSettings, clearHistory } from '../shared/storage';
 import type { HistoryEntry, Settings } from '../shared/types';
-import { BusyButton, Pill, Switch } from './controls';
+import { CircleCheck, CircleX, Download, RotateCcw, ScrollText, Search, Trash } from 'lucide-preact';
+import { BusyButton, Card, PageHeader, Pill, Switch } from './controls';
+import { IconTile } from './icons';
 import { historyAsCsv } from './csv';
 
 /** How many entries are drawn at first. A long history is shown in pages so the page stays quick. */
@@ -36,8 +38,9 @@ function WhereItWent({ entry }: { entry: HistoryEntry }): JSX.Element {
         return (
           <span key={result.destinationId} title={result.outcome.status === 'failed' ? result.outcome.message : undefined}>
             <Pill tone={failed ? 'bad' : 'good'}>
+              {failed ? <CircleX size={12} strokeWidth={2.5} aria-hidden="true" /> : <CircleCheck size={12} strokeWidth={2.5} aria-hidden="true" />}
               {result.destinationName}: {words}
-            </Pill>{' '}
+            </Pill>
           </span>
         );
       })}
@@ -65,7 +68,7 @@ function SendAgain({ entry }: { entry: HistoryEntry }): JSX.Element | null {
 
   return (
     <div class="resend">
-      <BusyButton label="Send again" busyLabel="Sending…" onClick={sendAgain} />
+      <BusyButton label="Send again" busyLabel="Sending…" icon={RotateCcw} onClick={sendAgain} />
       {problem ? <span class="test-result is-bad">{problem}</span> : null}
     </div>
   );
@@ -77,6 +80,9 @@ export function HistoryPage({ history, settings }: { history: HistoryEntry[]; se
   const [shownCount, setShownCount] = useState(ENTRIES_PER_PAGE);
 
   const found = history.filter(entry => matches(entry, groupKey, search));
+  // Choosing a group, and the Group column, only say something when there are several groups.
+  const hasSeveralGroups = settings.groups.length > 1;
+  const showsGroupColumn = hasSeveralGroups && groupKey === '';
   const shown = found.slice(0, shownCount);
 
   const clear = (): void => {
@@ -88,18 +94,19 @@ export function HistoryPage({ history, settings }: { history: HistoryEntry[]; se
 
   return (
     <div class="page">
-      <header class="page-head">
-        <div class="page-title">
-          <h1>History</h1>
-        </div>
-        <div class="page-actions">
+      <PageHeader
+        picture={<IconTile icon={ScrollText} size={48} />}
+        title="History"
+        lead="Everyone this browser saved: where they went and whether they were approved."
+        actions={
           <button type="button" class="button is-primary" disabled={found.length === 0} onClick={() => downloadCsv(found)}>
-            Download as CSV
+            <Download size={16} strokeWidth={2.25} aria-hidden="true" />
+            Download CSV
           </button>
-        </div>
-      </header>
+        }
+      />
 
-      <section class="step">
+      <Card>
         <Switch
           isOn={settings.keepsHistory}
           label="Keep what was saved in this browser"
@@ -108,22 +115,26 @@ export function HistoryPage({ history, settings }: { history: HistoryEntry[]; se
         />
 
         <div class="filter-row">
-          <select class="select" aria-label="Group" value={groupKey} onChange={event => setGroupKey(event.currentTarget.value)}>
-            <option value="">Every group</option>
-            {settings.groups.map(group => (
-              <option key={group.groupKey} value={group.groupKey}>
-                {group.groupName}
-              </option>
-            ))}
-          </select>
-          <input
-            class="text-box is-wide"
-            type="search"
-            placeholder="Search by name, email or any saved value"
-            aria-label="Search"
-            value={search}
-            onInput={event => setSearch(event.currentTarget.value)}
-          />
+          {hasSeveralGroups ? (
+            <select class="select" aria-label="Group" value={groupKey} onChange={event => setGroupKey(event.currentTarget.value)}>
+              <option value="">Every group</option>
+              {settings.groups.map(group => (
+                <option key={group.groupKey} value={group.groupKey}>
+                  {group.groupName}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <label class="search-box">
+            <Search size={16} strokeWidth={2} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Search by name, email or any saved value"
+              aria-label="Search"
+              value={search}
+              onInput={event => setSearch(event.currentTarget.value)}
+            />
+          </label>
         </div>
 
         {found.length === 0 ? (
@@ -135,7 +146,7 @@ export function HistoryPage({ history, settings }: { history: HistoryEntry[]; se
                 <tr>
                   <th>When</th>
                   <th>Person</th>
-                  <th>Group</th>
+                  {showsGroupColumn ? <th>Group</th> : null}
                   <th>Saved to</th>
                   <th>Approved</th>
                 </tr>
@@ -143,18 +154,21 @@ export function HistoryPage({ history, settings }: { history: HistoryEntry[]; se
               <tbody>
                 {shown.map(entry => (
                   <tr key={entry.id}>
-                    <td>{new Date(entry.savedAt).toLocaleString()}</td>
+                    <td class="history-when">
+                      {new Date(entry.savedAt).toLocaleDateString()}
+                      <span class="hint">{new Date(entry.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+                    </td>
                     <td>
                       <strong>{entry.personName || '(name not kept)'}</strong>
                       <br />
                       <span class="hint">{entry.duplicateCheckValue}</span>
                     </td>
-                    <td>{entry.groupName}</td>
+                    {showsGroupColumn ? <td>{entry.groupName}</td> : null}
                     <td>
                       <WhereItWent entry={entry} />
                       <SendAgain entry={entry} />
                     </td>
-                    <td>{entry.wasApproved ? <Pill tone="good">Approved</Pill> : <Pill tone="plain">Not approved</Pill>}</td>
+                    <td class="history-approved">{entry.wasApproved ? <Pill tone="good">Approved</Pill> : <Pill tone="plain">Not approved</Pill>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -167,10 +181,11 @@ export function HistoryPage({ history, settings }: { history: HistoryEntry[]; se
             Show {Math.min(ENTRIES_PER_PAGE, found.length - shown.length)} more
           </button>
         ) : null}
-      </section>
+      </Card>
 
       <footer class="page-foot">
         <button type="button" class="link-button is-danger" disabled={history.length === 0} onClick={clear}>
+          <Trash size={15} strokeWidth={2} aria-hidden="true" />
           Clear the history
         </button>
       </footer>

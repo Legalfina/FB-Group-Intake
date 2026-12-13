@@ -42,6 +42,11 @@ export interface PageState {
    * reload), never by itself, so a failure that keeps failing is not retried every time the banner is closed.
    */
   isByItselfPaused: boolean;
+  /**
+   * The owner closed the banner: it shrinks to a small button at the bottom right until they open it again, for the
+   * rest of this visit. A run that stops on a failure opens it again by itself, because that is a warning.
+   */
+  isBannerCollapsed: boolean;
   /** Notes by person (see personKeyOf in requests-page.ts). */
   cardNotes: Map<string, CardNote>;
 }
@@ -59,6 +64,7 @@ export function startingPageState(): PageState {
     isDark: false,
     isBusy: false,
     isByItselfPaused: false,
+    isBannerCollapsed: false,
     cardNotes: new Map()
   };
 }

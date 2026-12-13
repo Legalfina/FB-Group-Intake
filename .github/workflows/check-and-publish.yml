@@ -1,0 +1,166 @@
+# Checks every pull request and every push to main (types, tests, build: `npm run check`).
+#
+# Every push to main that changes the extension is also published as the next minor version, with nothing to raise
+# by hand: after v1.3.1 comes 1.4.0, then 1.5.0, and so on (scripts/next-version.mjs). The run packs the store's copy
+# with that version, uploads it to the Chrome Web Store, submits it for review, and makes the GitHub release, whose
+# tag records what was released (nothing is committed back to main). A push that changes only docs or other files
+# outside the extension is checked, not published.
+#
+# While an earlier version is still in review, the store takes no new upload. Those changes wait, and a run once a
+# day sends them as soon as the review is over.
+#
+# One-time setup, and how versions are numbered: docs/publishing.md.
+name: Check and publish
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Once a day: sends changes that had to wait while an earlier version was in review.
+  schedule:
+    - cron: '23 14 * * *'
+  # "Run workflow" in the Actions tab: retries a publish that failed (for example while the store was down).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Types, tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  publish:
+    name: Publish a new version
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      # To make the tag and the release.
+      contents: write
+    # Two runs close together never publish at the same time: the second waits for the first to finish, so it sees
+    # the first one's tag and picks the version after it.
+    concurrency:
+      group: publish-to-chrome-web-store
+      cancel-in-progress: false
+    env:
+      CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+      CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+      CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+      CWS_PUBLISH_TYPE: ${{ vars.CWS_PUBLISH_TYPE }}
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID || secrets.GOOGLE_CLIENT_ID }}
+      PUBLISH_WITHOUT_GOOGLE_SIGN_IN: ${{ vars.PUBLISH_WITHOUT_GOOGLE_SIGN_IN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # All the history and tags: the newest release tag sets the next version, and the commits since it are the
+          # release notes.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # Prints the version and whether the extension changed since the last release; gives them as outputs.
+      - name: Which version is next?
+        id: version
+        run: node scripts/next-version.mjs
+
+      - name: Is there anything to publish?
+        id: decide
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          HAS_CHANGES: ${{ steps.version.outputs.has_changes }}
+        run: |
+          # Nothing in the extension changed since the last release (the step above said so).
+          if [ "$HAS_CHANGES" != "true" ]; then
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A fork, or this repository before the setup in docs/publishing.md: check only, never fail.
+          if [ -z "$CWS_SERVICE_ACCOUNT_JSON" ] || [ -z "$CWS_PUBLISHER_ID" ] || [ -z "$CWS_EXTENSION_ID" ]; then
+            echo "::notice::The extension changed, but this repository has no Chrome Web Store setup, so $VERSION was not published. See docs/publishing.md."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Without a Google client the store's copy would lose Sign in with Google for everyone who updates.
+          if [ -z "$GOOGLE_CLIENT_ID" ] && [ "$PUBLISH_WITHOUT_GOOGLE_SIGN_IN" != "true" ]; then
+            echo "::error::GOOGLE_CLIENT_ID is not set, so this build would have no Sign in with Google. Add it as a repository variable, or set PUBLISH_WITHOUT_GOOGLE_SIGN_IN to true if your copy has none."
+            exit 1
+          fi
+          echo "should_publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        if: steps.decide.outputs.should_publish == 'true'
+        run: npm ci
+
+      # The store's copy: with the Google client, so it has Sign in with Google. No MANIFEST_KEY on purpose: the
+      # store gives the item its id, and the key only pins that id for copies loaded by hand.
+      - name: Pack the store's copy
+        if: steps.decide.outputs.should_publish == 'true'
+        env:
+          EXTENSION_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm run zip
+          mv "fb-group-intake-$EXTENSION_VERSION.zip" store-package.zip
+
+      # Its output, result, is "waiting" when the store is still busy with an earlier version: then nothing is
+      # released, and the daily run tries again.
+      - name: Upload to the Chrome Web Store and submit for review
+        id: store
+        if: steps.decide.outputs.should_publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/publish-to-store.mjs store-package.zip "$VERSION"
+
+      # The release's zip is for loading the extension by hand ("Install it without the store" in the README). Google's
+      # sign-in is tied to the store's copy, so this one is built without it and offers "Your own sheet" instead.
+      - name: Pack the copy for the GitHub release
+        if: steps.decide.outputs.should_publish == 'true' && steps.store.outputs.result != 'waiting'
+        env:
+          GOOGLE_CLIENT_ID: ''
+          EXTENSION_VERSION: ${{ steps.version.outputs.version }}
+        run: npm run zip
+
+      - name: Make the GitHub release
+        if: steps.decide.outputs.should_publish == 'true' && steps.store.outputs.result != 'waiting'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+          HAS_GOOGLE_SIGN_IN: ${{ env.GOOGLE_CLIENT_ID != '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The notes list every commit since the last release; before the first one, the last commit alone.
+          if [ -n "$PREVIOUS_TAG" ]; then
+            commits_in_this_release="$PREVIOUS_TAG..HEAD"
+          else
+            commits_in_this_release="-1"
+          fi
+          {
+            echo "**In the Chrome Web Store:** https://chromewebstore.google.com/detail/$CWS_EXTENSION_ID. This version is submitted for review and reaches the store's users once it passes, usually within a few days."
+            echo
+            if [ "$HAS_GOOGLE_SIGN_IN" = "true" ]; then
+              echo "The zip below is for loading the extension yourself (\"Install it without the store\" in the README). Google's sign-in is tied to the store's copy, so for Google Sheets this one offers \"Your own sheet\" instead."
+            else
+              echo "The zip below is for loading the extension yourself (\"Install it without the store\" in the README)."
+            fi
+            echo
+            echo "**What changed:**"
+            echo
+            git log --no-merges --format='- %s' "$commits_in_this_release"
+          } > release-notes.md
+          gh release create "v$VERSION" "fb-group-intake-$VERSION.zip" \
+            --title "FB Group Intake $VERSION" \
+            --notes-file release-notes.md \
+            --target "$GITHUB_SHA"

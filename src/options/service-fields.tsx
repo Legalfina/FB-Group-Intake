@@ -6,8 +6,9 @@ import { useEffect, useState } from 'preact/hooks';
 import { serviceFor } from '../destinations/services';
 import { FIRST_NAME_SOURCE, LAST_NAME_SOURCE, suggestedFieldMap, type MappingSource, type ServiceField, type ServiceTarget } from '../destinations/services/service';
 import type { GroupSetup, ServiceSetup } from '../shared/types';
-import { BusyButton, Field, Switch, TextBox } from './controls';
-import type { ChangeDestination } from './destinations-section';
+import { ArrowRight, ExternalLink, Lock, PlugZap } from 'lucide-preact';
+import { BusyButton, Field, Footnote, HowTo, Switch, TextBox } from './controls';
+import type { ChangeDestination } from './place-page';
 
 interface ServiceFieldsProps {
   group: GroupSetup;
@@ -38,7 +39,8 @@ export function ServiceFields({ group, setup, change }: ServiceFieldsProps): JSX
   const [fields, setFields] = useState<ServiceField[] | null>(null);
   const [problem, setProblem] = useState('');
   const [isLoadingFields, setIsLoadingFields] = useState(false);
-  const [isHelpOpen, setIsHelpOpen] = useState(!service.credentialProblem(setup.credentials) ? false : true);
+  // The steps to find a key are open until a key is in.
+  const needsAKey = service.credentialProblem(setup.credentials) != null;
 
   const sources = mappingSources(group, service.emailIsAField);
   const isConnected = targets !== null;
@@ -88,7 +90,6 @@ export function ServiceFields({ group, setup, change }: ServiceFieldsProps): JSX
     try {
       const loaded = await service.listTargets(values);
       setTargets(loaded);
-      setIsHelpOpen(false);
       await loadFields(values, setup.targetId, false);
     } catch (error) {
       setTargets(null);
@@ -119,23 +120,17 @@ export function ServiceFields({ group, setup, change }: ServiceFieldsProps): JSX
 
   return (
     <>
-      <div class="service-help">
-        <button type="button" class="link-button" aria-expanded={isHelpOpen} onClick={() => setIsHelpOpen(!isHelpOpen)}>
-          {isHelpOpen ? 'Hide the steps' : `Where do I find my ${service.name} key?`}
-        </button>
-        {isHelpOpen ? (
-          <>
-            <ol class="steps">
-              {service.keyHelp.steps.map(step => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-            <a class="button is-quiet" href={service.keyHelp.url} target="_blank" rel="noreferrer">
-              Open {service.name}
-            </a>
-          </>
-        ) : null}
-      </div>
+      <HowTo title={`Where to find your ${service.name} key`} isOpenAtFirst={needsAKey}>
+        <ol class="steps">
+          {service.keyHelp.steps.map(step => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <a class="button is-quiet" href={service.keyHelp.url} target="_blank" rel="noreferrer">
+          Open {service.name}
+          <ExternalLink size={15} strokeWidth={2.25} aria-hidden="true" />
+        </a>
+      </HowTo>
 
       <div class="field-row">
         {service.credentialFields.map(credential => (
@@ -155,9 +150,18 @@ export function ServiceFields({ group, setup, change }: ServiceFieldsProps): JSX
       </div>
 
       <div class="connect-row">
-        <BusyButton label={isConnected ? 'Reconnect' : 'Connect'} busyLabel="Connecting…" look={isConnected ? 'quiet' : 'primary'} onClick={() => connect(credentials, false)} />
+        <BusyButton
+          label={isConnected ? 'Reconnect' : 'Connect'}
+          busyLabel="Connecting…"
+          look={isConnected ? 'quiet' : 'primary'}
+          icon={PlugZap}
+          onClick={() => connect(credentials, false)}
+        />
         {isConnected ? <span class="pill is-good">Connected</span> : null}
-        <span class="hint">The key stays in this browser and is sent only to {service.name}.</span>
+        <span class="hint with-icon">
+          <Lock size={13} strokeWidth={2} aria-hidden="true" />
+          Kept in this browser, sent only to {service.name}.
+        </span>
       </div>
       {problem ? <p class="test-result is-bad">{problem}</p> : null}
 
@@ -179,15 +183,16 @@ export function ServiceFields({ group, setup, change }: ServiceFieldsProps): JSX
 
       {isConnected && fields ? (
         <div class="mapping">
-          <h4>What goes where</h4>
-          <p class="hint">Matched by name. Change any of them, or choose "Don't send".</p>
+          <h4>
+            What goes where <span class="hint">matched by name</span>
+          </h4>
           <table class="mapping-table">
             <tbody>
               {service.emailIsAField ? null : (
                 <tr>
                   <td>Email</td>
                   <td class="mapping-arrow" aria-hidden="true">
-                    →
+                    <ArrowRight size={15} strokeWidth={2} />
                   </td>
                   <td class="mapping-fixed">{service.name}'s email (always)</td>
                 </tr>
@@ -196,7 +201,7 @@ export function ServiceFields({ group, setup, change }: ServiceFieldsProps): JSX
                 <tr key={source.id}>
                   <td>{source.name}</td>
                   <td class="mapping-arrow" aria-hidden="true">
-                    →
+                    <ArrowRight size={15} strokeWidth={2} />
                   </td>
                   <td>
                     <select
@@ -221,7 +226,7 @@ export function ServiceFields({ group, setup, change }: ServiceFieldsProps): JSX
       ) : null}
 
       {isConnected && service.hasTags ? (
-        <Field label="Tags" hint="Given to every new person, so you can tell where they came from. Separate tags with commas.">
+        <Field label="Tags" hint="Given to every new person. Separate them with commas.">
           <TextBox value={setup.tags} placeholder="Facebook group" onChange={tags => change(stored => (stored.tags = tags))} />
         </Field>
       ) : null}
@@ -235,10 +240,10 @@ export function ServiceFields({ group, setup, change }: ServiceFieldsProps): JSX
         />
       ) : null}
 
-      <p class="hint">
+      <Footnote>
         Someone already in {service.name} is never changed or added twice
         {service.targetLabel ? `; at most they are added to the ${service.targetLabel.toLowerCase()}` : ''}.
-      </p>
+      </Footnote>
     </>
   );
 }

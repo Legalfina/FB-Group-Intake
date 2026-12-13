@@ -3,8 +3,8 @@
 import type { Message } from '../shared/messages';
 import { markApproved, resendHistoryEntry, savePerson } from './save-person';
 
-chrome.runtime.onMessage.addListener((message: Message, _sender, sendAnswer) => {
-  answer(message).then(sendAnswer);
+chrome.runtime.onMessage.addListener((message: Message, sender, sendAnswer) => {
+  answer(message, sender).then(sendAnswer);
   // Returning true tells the browser the answer comes later, once the promise above settles.
   return true;
 });
@@ -22,7 +22,7 @@ function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   return result;
 }
 
-async function answer(message: Message): Promise<unknown> {
+async function answer(message: Message, sender: chrome.runtime.MessageSender): Promise<unknown> {
   switch (message.type) {
     case 'savePerson':
       return oneAtATime(() => savePerson(message.groupKey, message.request));
@@ -32,6 +32,25 @@ async function answer(message: Message): Promise<unknown> {
       return oneAtATime(() => resendHistoryEntry(message.historyId));
     case 'openOptions':
       return openOptions(message.groupKey);
+    case 'openPopup':
+      return openPopupOver(sender.tab);
+  }
+}
+
+/**
+ * Opens the toolbar popup over the tab that asked. The popup shows the group in the window's active tab, so a tab in
+ * the background (a group opened with a middle click) gets nothing: it asks again once the owner switches to it.
+ */
+async function openPopupOver(tab: chrome.tabs.Tab | undefined): Promise<void> {
+  const isTabInFront = tab?.active === true;
+  if (!tab || !isTabInFront) {
+    return;
+  }
+  try {
+    await chrome.action.openPopup({ windowId: tab.windowId });
+  } catch {
+    // Chrome before 127 does not let an extension open its popup, and no Chrome opens one over a minimized window.
+    // Nothing is lost: the toolbar button opens the same popup.
   }
 }
 

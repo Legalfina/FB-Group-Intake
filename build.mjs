@@ -23,7 +23,8 @@ const staticFiles = [
   ['src/popup/popup.html', 'popup.html'],
   ['src/popup/popup.css', 'popup.css'],
   ['src/icons', 'icons'],
-  ['src/images', 'images']
+  ['src/images', 'images'],
+  ['src/fonts', 'fonts']
 ];
 
 const buildOptions = {

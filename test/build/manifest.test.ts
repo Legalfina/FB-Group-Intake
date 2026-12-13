@@ -39,6 +39,14 @@ describe('the manifest a copy ships', () => {
     expect(manifest.key).toBe('MIIBIjAN');
   });
 
+  it("takes a release's version from the publish workflow, and keeps the template's otherwise", () => {
+    const release = manifestFor(TEMPLATE, copySettings({}, undefined, { EXTENSION_VERSION: ' 1.4.0 ' }));
+    expect(release.version).toBe('1.4.0');
+
+    const everyDayBuild = manifestFor(TEMPLATE, copySettings({}, undefined, {}));
+    expect(everyDayBuild.version).toBe(TEMPLATE.version);
+  });
+
   it('asks Google only for the narrow permission: files the extension made, and who is signed in', () => {
     expect(TEMPLATE.oauth2.scopes).toEqual(['https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/userinfo.email']);
   });

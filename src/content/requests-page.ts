@@ -8,7 +8,7 @@ import { findRequestCards } from '../facebook/request-cards';
 import { withColumnsForNewQuestions } from '../shared/columns';
 import { sendMessage, type SavePersonAnswer } from '../shared/messages';
 import { verdictFor } from '../shared/rules';
-import { changeSettings, findGroup, loadSettings, newGroupSetup, onStorageChange } from '../shared/storage';
+import { addGroupIfNew, changeSettings, findGroup, loadSettings, onStorageChange } from '../shared/storage';
 import type { GroupSetup, MemberRequest } from '../shared/types';
 import { emptyTally, startingPageState, Store, type CardNote, type PageState, type Tally } from './page-state';
 
@@ -121,13 +121,7 @@ export class RequestsPage {
     if (!group) {
       // First visit to this group's requests: it gets a setup of its own, shown on the options page from now on.
       const groupName = groupNameFromTitle(document.title) || this.groupKey;
-      const saved = await changeSettings(current => {
-        const isStillNew = findGroup(current, this.groupKey) == null;
-        if (isStillNew) {
-          current.groups.push(newGroupSetup(this.groupKey, groupName));
-        }
-      });
-      group = findGroup(saved, this.groupKey);
+      group = await addGroupIfNew(this.groupKey, groupName);
     }
     this.store.update({ group: group ?? null });
   }
@@ -236,7 +230,7 @@ export class RequestsPage {
         const result = await this.handlePerson(next.request, next.personKey, options.isByItself);
         if (!result.ok) {
           // Stop at the first failure: nobody after this person is saved or approved until the owner has looked.
-          this.store.update({ run: { kind: 'stopped', message: result.message }, isByItselfPaused: true });
+          this.store.update({ run: { kind: 'stopped', message: result.message }, isByItselfPaused: true, isBannerCollapsed: false });
           return;
         }
         await this.pauseBetweenPeople();
@@ -257,6 +251,16 @@ export class RequestsPage {
     this.store.update({ run: { kind: 'idle' } });
   }
 
+  /** The banner's close button: it shrinks to a small button at the bottom right for the rest of this visit. */
+  collapseBanner(): void {
+    this.store.update({ isBannerCollapsed: true });
+  }
+
+  /** The small button at the bottom right: the whole banner again. */
+  expandBanner(): void {
+    this.store.update({ isBannerCollapsed: false });
+  }
+
   /** One card's own "Save & approve" button. Does nothing while anyone else is being handled. */
   async handleOne(personKey: string): Promise<void> {
     const match = this.liveCardOf(personKey);
@@ -267,7 +271,8 @@ export class RequestsPage {
     try {
       const result = await this.handlePerson(match.request, personKey, false);
       if (!result.ok) {
-        this.store.update({ run: { kind: 'stopped', message: result.message } });
+        // A failure is a warning the owner must see: a banner they closed opens again.
+        this.store.update({ run: { kind: 'stopped', message: result.message }, isBannerCollapsed: false });
       }
     } finally {
       this.setBusy(false);

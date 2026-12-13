@@ -6,13 +6,19 @@ import { tidyText } from './dom-text';
  */
 const MEMBER_REQUEST_PAGE_NAMES = ['member-requests', 'member_requests', 'participant_requests', 'membership_requests', 'requests'];
 
+/**
+ * The names after /groups/ that are Facebook's pages about groups in general (your feed of groups, the ones to
+ * discover, a new group...), not one group. If Facebook adds another, add it here.
+ */
+const FACEBOOK_GROUPS_SECTIONS = ['feed', 'discover', 'joins', 'create', 'notifications', 'search', 'browse', 'your_groups', 'category', 'invites'];
+
 export interface GroupPage {
   /** The group's number or short name, as written in the address. */
   groupKey: string;
 }
 
-/** The group whose member requests page this address is, or null for every other Facebook page. */
-export function memberRequestsPageOf(pageUrl: string): GroupPage | null {
+/** The parts of a Facebook address's path ("/groups/123/member-requests" gives three), or null for other sites. */
+function facebookPathParts(pageUrl: string): string[] | null {
   let url: URL;
   try {
     url = new URL(pageUrl);
@@ -21,15 +27,38 @@ export function memberRequestsPageOf(pageUrl: string): GroupPage | null {
   }
 
   const isFacebook = url.hostname === 'facebook.com' || url.hostname.endsWith('.facebook.com');
-  const pathParts = url.pathname.split('/').filter(part => part.length > 0);
-  const [section, groupKey, pageName] = pathParts;
-  const isGroupPage = section === 'groups' && groupKey != null && groupKey.length > 0;
-  const isMemberRequestsPage = pageName != null && MEMBER_REQUEST_PAGE_NAMES.includes(pageName);
+  if (!isFacebook) {
+    return null;
+  }
+  return url.pathname.split('/').filter(part => part.length > 0);
+}
 
-  if (!isFacebook || !isGroupPage || !isMemberRequestsPage) {
+/** The group this address is a page of (its front page, a post, its member requests...), or null for any other page. */
+export function groupPageOf(pageUrl: string): GroupPage | null {
+  const pathParts = facebookPathParts(pageUrl) ?? [];
+  const [section, groupKey] = pathParts;
+  const isUnderGroups = section === 'groups' && groupKey != null && groupKey.length > 0;
+  if (!isUnderGroups) {
+    return null;
+  }
+
+  const isFacebooksOwnSection = FACEBOOK_GROUPS_SECTIONS.includes(groupKey.toLowerCase());
+  if (isFacebooksOwnSection) {
     return null;
   }
   return { groupKey: decodeURIComponent(groupKey) };
+}
+
+/** The group whose member requests page this address is, or null for every other Facebook page. */
+export function memberRequestsPageOf(pageUrl: string): GroupPage | null {
+  const groupPage = groupPageOf(pageUrl);
+  const pageName = facebookPathParts(pageUrl)?.[2];
+  const isMemberRequestsPage = pageName != null && MEMBER_REQUEST_PAGE_NAMES.includes(pageName);
+
+  if (!groupPage || !isMemberRequestsPage) {
+    return null;
+  }
+  return groupPage;
 }
 
 /** The group's name, read from the tab's title: "(3) My Group Name | Facebook". */

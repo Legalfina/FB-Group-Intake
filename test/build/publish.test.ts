@@ -6,6 +6,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   readPublishSettings,
+  refusalMessage,
   serviceAccountFrom,
   signedJwt,
   storeAddresses,
@@ -113,6 +114,19 @@ describe('talking to the store', () => {
     expect(versionStillInReview(rejected)).toBeNull();
     expect(versionStillInReview(live)).toBeNull();
     expect(versionStillInReview({ submittedItemRevisionStatus: { state: 'PENDING_REVIEW' } })).toBe('an earlier version');
+  });
+
+  it("explains a refusal with the store's own message, and says what to check when permission is denied", () => {
+    const denied = {
+      error: { code: 403, message: "Permission denied on resource 'publishers/p/items/e' (or it might not exist).", status: 'PERMISSION_DENIED' }
+    };
+    const deniedMessage = refusalMessage(403, { text: JSON.stringify(denied), json: denied });
+    expect(deniedMessage).toMatch(/^Permission denied on resource 'publishers\/p\/items\/e'/);
+    expect(deniedMessage).toContain('Publisher > Settings');
+    expect(deniedMessage).not.toContain('{');
+
+    const notJson = refusalMessage(502, { text: 'Bad gateway', json: null });
+    expect(notJson).toBe('Bad gateway');
   });
 
   it('waits while an upload is processed, and treats anything but success as a failure', () => {

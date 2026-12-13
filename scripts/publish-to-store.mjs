@@ -166,13 +166,39 @@ async function readAnswer(response) {
   }
 }
 
+/**
+ * What to check when the store says this account may not touch the item. The sign-in itself worked by then (the key
+ * is good), so it is the link between the service account and the publisher, or one of the two ids.
+ */
+const PERMISSION_DENIED_ADVICE = [
+  'The key works, but the store does not let this service account manage this item. Check, in the Chrome Web Store Developer Dashboard:',
+  "  1. Account: the service account's email (client_email in the key file) is added there, exactly.",
+  '  2. CWS_PUBLISHER_ID is the ID under Publisher > Settings of the publisher that owns this item. If you belong to several publishers, switch to that one first, and add the service account there.',
+  '  3. CWS_EXTENSION_ID is the 32-letter ID of this item.',
+  'See docs/publishing.md, steps 1 and 2.'
+].join('\n');
+
+/**
+ * The store's explanation of a refusal: its own message when it sent one, the whole answer otherwise. Only the
+ * message, because GitHub hides every line of a multi-line secret in the log, and a JSON key file has lines that
+ * are just "{" or "}": the raw answer comes out with *** for every brace.
+ */
+export function refusalMessage(status, answer) {
+  const storeMessage = answer.json?.error?.message;
+  const explanation = typeof storeMessage === 'string' ? storeMessage : answer.text;
+  if (status === 403) {
+    return `${explanation}\n${PERMISSION_DENIED_ADVICE}`;
+  }
+  return explanation;
+}
+
 /** Calls the store and returns its JSON answer. A refusal becomes an error carrying the store's own explanation. */
 async function callStore(what, address, accessToken, init = {}) {
   const headers = { Authorization: `Bearer ${accessToken}`, ...init.headers };
   const response = await fetch(address, { ...init, headers });
   const answer = await readAnswer(response);
   if (!response.ok) {
-    throw new Error(`The store refused to ${what} (HTTP ${response.status}): ${answer.text}`);
+    throw new Error(`The store refused to ${what} (HTTP ${response.status}): ${refusalMessage(response.status, answer)}`);
   }
   return answer.json ?? {};
 }

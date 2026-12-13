@@ -76,8 +76,9 @@ Everything goes in one environment, locked to `main`. In the repository: **Setti
 **Production** (or make it with **New environment**).
 
 1. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.
-2. Under **Environment secrets**, add `CWS_SERVICE_ACCOUNT_JSON`: the whole JSON key file from step 1, pasted as it
-   is.
+2. Under **Environment secrets**, add `CWS_SERVICE_ACCOUNT_JSON`: the whole JSON key file from step 1. Paste it as
+   one line (`jq -c . key.json` prints it so): GitHub hides each line of a secret in the logs, and a key file pasted
+   as it is has lines that are just `{` and `}`, so every brace in the log turns into `***`.
 3. Under **Environment variables**, add these (none of them is secret: the item ID is in the store's address, and
    the Google client is inside every copy of the extension):
 

@@ -1865,7 +1865,7 @@ textarea.text-box {
   display: inline-grid;
 }
 
-/* ---- Brand tiles: a tool's logo or initials on its own color ---- */
+/* ---- Brand tiles: a tool's logo on its own color ---- */
 
 .brand-mark {
   display: inline-grid;
@@ -1879,6 +1879,19 @@ textarea.text-box {
 
 .brand-mark.is-picture {
   border-radius: 0;
+}
+
+/* A tool's own logo picture fills the tile, so the tile's rounding clips it like any other logo. */
+.brand-mark.is-logo {
+  box-sizing: border-box;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+/* A white tile needs an edge to stand apart from a white card. */
+.brand-mark.is-on-white {
+  border: 1px solid var(--rule);
 }
 
 /* ---- History ---- */

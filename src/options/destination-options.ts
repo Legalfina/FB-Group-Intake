@@ -80,6 +80,7 @@ export const DESTINATION_OPTIONS: DestinationOption[] = [
   })),
   { key: 'web:zapier', name: 'Zapier', lead: 'Start a Zap for each person.', group: 'Automation', brand: PRESET_BRANDS.zapier, needsNoKey: true, make: () => newWebAddress('zapier', 'Zapier') },
   { key: 'web:make', name: 'Make', lead: 'Start a scenario for each person.', group: 'Automation', brand: PRESET_BRANDS.make, needsNoKey: true, make: () => newWebAddress('make', 'Make') },
+  { key: 'web:taskplumber', name: 'Task Plumber', lead: 'Start a scenario for each person.', group: 'Automation', brand: PRESET_BRANDS.taskplumber, needsNoKey: true, make: () => newWebAddress('taskplumber', 'Task Plumber') },
   { key: 'web:n8n', name: 'n8n', lead: 'Start a workflow for each person.', group: 'Automation', brand: PRESET_BRANDS.n8n, needsNoKey: true, make: () => newWebAddress('n8n', 'n8n') },
   { key: 'web:pabbly', name: 'Pabbly Connect', lead: 'Start a workflow for each person.', group: 'Automation', brand: PRESET_BRANDS.pabbly, needsNoKey: true, make: () => newWebAddress('pabbly', 'Pabbly Connect') },
   { key: 'web:other', name: 'Any web address', lead: 'Your own server or any webhook.', group: 'Automation', brand: PRESET_BRANDS.other, needsNoKey: true, make: () => newWebAddress('other', '') },

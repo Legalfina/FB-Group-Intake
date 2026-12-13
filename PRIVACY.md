@@ -34,8 +34,8 @@ it keeps the group's name and address with your setup.
   HighLevel, Airtable): straight from your browser to that tool, with the API key you made in your own account.
 - **A team chat** (Slack, Discord, Google Chat, Microsoft Teams): a message straight from your browser to the
   channel's webhook address you pasted.
-- **Any web address** (including Zapier, Make, n8n and Pabbly Connect): straight from your browser to the address you
-  typed.
+- **Any web address** (including Zapier, Make, Task Plumber, n8n and Pabbly Connect): straight from your browser to
+  the address you typed.
 
 Legalfina never receives a person's answers through the extension.
 

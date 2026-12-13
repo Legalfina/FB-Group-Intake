@@ -1,11 +1,12 @@
-// How each destination looks in the picker and on its card: a tile in the tool's own color, with its logo where the
-// open Simple Icons set has one (CC0, simple-icons on npm), else its initials. The names are the tools' own,
-// used only to say which tool a destination is for.
+// How each destination looks in the picker and on its card: the tool's logo on a tile of its own color. Most logos come
+// from the open Simple Icons set (CC0, simple-icons on npm). Where Simple Icons has none (Slack, Microsoft Teams and
+// smaller tools), or its one-color logo doesn't read as the tool (Google Chat's plain bubble), the tool's own logo,
+// taken from its website, is a square picture in images/logos/. The names and logos are the tools' own, used only to
+// say which tool a destination is for.
 import {
   siAirtable,
   siBrevo,
   siDiscord,
-  siGooglechat,
   siGooglesheets,
   siHubspot,
   siKit,
@@ -21,38 +22,45 @@ export interface Brand {
   color: string;
   /** The logo's path (24×24 viewBox), drawn in the color that reads on the tile. */
   path?: string;
-  /** Initials, when there is no logo. */
-  letters?: string;
+  /** The tool's own logo, a square picture with its background (images/logos/…): the page rounds its corners. */
+  logo?: string;
   /** A whole picture of our own instead of a tile (images/…). */
   picture?: string;
 }
 
 const fromIcon = (icon: { hex: string; path: string }): Brand => ({ color: `#${icon.hex}`, path: icon.path });
 
+/** A logo picture of our own: `color` is the picture's own background, so the tile looks right while it loads. */
+const fromLogo = (file: string, color: string): Brand => ({ color, logo: `images/logos/${file}` });
+
+/** The tile color of a logo that sits on white, as most multi-colored logos do. */
+const WHITE = '#FFFFFF';
+
 export const SERVICE_BRANDS: Record<ServiceId, Brand> = {
   mailchimp: fromIcon(siMailchimp),
-  mailerlite: { color: '#09C269', letters: 'ML' },
+  mailerlite: fromLogo('mailerlite.svg', WHITE),
   brevo: fromIcon(siBrevo),
   kit: fromIcon(siKit),
-  activecampaign: { color: '#004CFF', letters: 'AC' },
-  getresponse: { color: '#00BAFF', letters: 'GR' },
+  activecampaign: fromLogo('activecampaign.svg', '#004CFF'),
+  getresponse: fromLogo('getresponse.svg', WHITE),
   hubspot: fromIcon(siHubspot),
-  highlevel: { color: '#188BF6', letters: 'HL' },
+  highlevel: fromLogo('highlevel.svg', '#08223D'),
   airtable: fromIcon(siAirtable)
 };
 
 export const CHAT_BRANDS: Record<ChatPlatform, Brand> = {
-  slack: { color: '#4A154B', letters: 'S' },
+  slack: fromLogo('slack.svg', WHITE),
   discord: fromIcon(siDiscord),
-  googleChat: fromIcon(siGooglechat),
-  teams: { color: '#5B5FC7', letters: 'T' }
+  googleChat: fromLogo('google-chat.svg', WHITE),
+  teams: fromLogo('microsoft-teams.svg', WHITE)
 };
 
 export const PRESET_BRANDS: Record<WebAddressPreset, Brand> = {
   zapier: fromIcon(siZapier),
   make: fromIcon(siMake),
+  taskplumber: fromLogo('task-plumber.svg', '#6D28D9'),
   n8n: fromIcon(siN8n),
-  pabbly: { color: '#20B276', letters: 'P' },
+  pabbly: fromLogo('pabbly-connect.svg', WHITE),
   other: { color: '#5B3BE0', picture: 'images/web-address.svg' }
 };
 

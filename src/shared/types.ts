@@ -113,7 +113,7 @@ export type WebAddressFormat = 'json' | 'form' | 'addressOnly';
 
 /** Any web address: a form handler, a CRM or email tool's webhook, Zapier, Make, your own server. */
 /** Automation tools whose "catch a webhook" step a web address destination is set up for, with their own steps. */
-export type WebAddressPreset = 'zapier' | 'make' | 'n8n' | 'pabbly' | 'other';
+export type WebAddressPreset = 'zapier' | 'make' | 'taskplumber' | 'n8n' | 'pabbly' | 'other';
 
 export interface WebAddressSetup extends DestinationBasics {
   kind: 'webAddress';

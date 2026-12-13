@@ -106,13 +106,14 @@ Sign in with Google uses a **Chrome Extension** client in its own Google Cloud p
 that item id (Sheets API on, scopes `drive.file` + `userinfo.email`, no logo so Google never reviews it). Its id is in
 the git-ignored `extension.config.local.json` on the machine that builds the store package, never in the repository.
 
-To release an update:
+To release an update: push to `main`. The workflow ([docs/publishing.md](../docs/publishing.md)) gives it the next
+minor version, builds the store's copy with that client (`GOOGLE_CLIENT_ID` in the repository's Production
+environment), uploads it, submits it for review and makes the GitHub release, whose zip is built without the client
+(a copy loaded unpacked has another id, so Google would refuse it; without one it offers "Your own sheet" instead).
 
-1. Bump `version` in `src/manifest.json`, `package.json` and `package-lock.json`.
-2. On that machine, `npm run check`, then `npm run zip`, and upload the zip on the dashboard's Package tab.
-3. For the GitHub release, build the same version **without** the local file (move it aside, `npm run zip`, put it
-   back): a copy loaded unpacked has another id, so Google would refuse the store's client; without one it offers
-   "Your own sheet" instead.
+If the store refuses the submission, the dashboard says why. A permission the store has no justification for yet (it
+first asked for `identity`'s with 1.4.0) needs its text from the table above on the Privacy practices tab; then press
+Submit for review there and re-run the failed job, which goes on to the GitHub release.
 
 ## A note on the name and icon
 

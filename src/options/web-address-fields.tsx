@@ -31,6 +31,15 @@ const PRESETS: { value: WebAddressPreset; name: string; steps: string[] }[] = [
     ]
   },
   {
+    value: 'taskplumber',
+    name: 'Task Plumber',
+    steps: [
+      'In Task Plumber, start a scenario with the "Webhooks" app → "Custom Webhook" trigger, and copy its address.',
+      "Paste it below and press Test here: the test person arrives as the scenario's first bundle, with every column.",
+      'Switch the scenario on, so it runs for every person you save.'
+    ]
+  },
+  {
     value: 'n8n',
     name: 'n8n',
     steps: [

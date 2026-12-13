@@ -31,6 +31,9 @@ export function storeAlreadyHas(itemStatus: Record<string, any> | null | undefin
 /** The earlier version the store is still reviewing (or holding for Publish), or null when it takes a new upload. */
 export function versionStillInReview(itemStatus: Record<string, any> | null | undefined): string | null;
 
+/** The readable lines in the details Google's APIs add to an error (reasons, broken fields or rules, help links). */
+export function errorDetailLines(details: unknown): string[];
+
 /** The store's explanation of a refused call, with what to check when it is a permission refusal (HTTP 403). */
 export function refusalMessage(status: number, answer: { text: string; json: Record<string, any> | null }): string;
 

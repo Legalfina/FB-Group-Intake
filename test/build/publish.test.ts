@@ -129,6 +129,28 @@ describe('talking to the store', () => {
     expect(notJson).toBe('Bad gateway');
   });
 
+  it("keeps the store's details (reason, broken rules, help links) as plain lines, without repeating the message", () => {
+    const refused = {
+      error: {
+        code: 400,
+        message: 'Your submission does not meet the requirements to be published in the store.',
+        details: [
+          { '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'PUBLISH_CONDITION_NOT_MET', metadata: { item: 'e' } },
+          { '@type': 'type.googleapis.com/google.rpc.PreconditionFailure', violations: [{ type: 'PRIVACY', subject: 'item', description: 'Certify the data use.' }] },
+          { '@type': 'type.googleapis.com/google.rpc.LocalizedMessage', message: 'Your submission does not meet the requirements to be published in the store.' },
+          { '@type': 'type.googleapis.com/google.rpc.Help', links: [{ description: 'Program policies', url: 'https://example.com/policies' }] }
+        ]
+      }
+    };
+    const message = refusalMessage(400, { text: JSON.stringify(refused), json: refused });
+    expect(message.split('\n')).toEqual([
+      'Your submission does not meet the requirements to be published in the store.',
+      '  Reason: PUBLISH_CONDITION_NOT_MET',
+      '  PRIVACY item: Certify the data use.',
+      '  Program policies: https://example.com/policies'
+    ]);
+  });
+
   it('waits while an upload is processed, and treats anything but success as a failure', () => {
     expect(uploadProgress('SUCCEEDED')).toBe('finished');
     expect(uploadProgress('IN_PROGRESS')).toBe('processing');

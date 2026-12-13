@@ -178,14 +178,54 @@ const PERMISSION_DENIED_ADVICE = [
   'See docs/publishing.md, steps 1 and 2.'
 ].join('\n');
 
+/** What to do when the store takes the upload but will not put it up for review. */
+const SUBMISSION_ADVICE = [
+  'The upload is in the store as a draft, but the store wants something more before review. Open the item in the',
+  'Chrome Web Store Developer Dashboard: it lists what is missing (often the Privacy practices tab, or a store listing',
+  'field). Fix it there and press Submit for review there, then re-run this job: it sees the version waiting for',
+  'review and goes straight on to the GitHub release.'
+].join('\n');
+
 /**
- * The store's explanation of a refusal: its own message when it sent one, the whole answer otherwise. Only the
- * message, because GitHub hides every line of a multi-line secret in the log, and a JSON key file has lines that
- * are just "{" or "}": the raw answer comes out with *** for every brace.
+ * The readable parts of the details Google's APIs add to an error: the reason, the fields or rules it broke, other
+ * messages and help links. Nested objects are flattened into plain lines, so the log has no braces to mask.
+ */
+export function errorDetailLines(details) {
+  const lines = [];
+  for (const detail of Array.isArray(details) ? details : []) {
+    if (typeof detail?.reason === 'string') {
+      lines.push(`Reason: ${detail.reason}`);
+    }
+    for (const violation of detail?.fieldViolations ?? []) {
+      lines.push(`${violation.field}: ${violation.description}`);
+    }
+    for (const violation of detail?.violations ?? []) {
+      const subject = [violation.type, violation.subject].filter(Boolean).join(' ');
+      lines.push(subject ? `${subject}: ${violation.description}` : String(violation.description));
+    }
+    if (typeof detail?.message === 'string') {
+      lines.push(detail.message);
+    }
+    for (const link of detail?.links ?? []) {
+      lines.push(`${link.description}: ${link.url}`);
+    }
+  }
+  return lines;
+}
+
+/**
+ * The store's explanation of a refusal: its own message and details when it sent them, the whole answer otherwise.
+ * Not the raw JSON: GitHub hides every line of a multi-line secret in the log, and a JSON key file has lines that are
+ * just "{" or "}", so the raw answer would come out with *** for every brace.
  */
 export function refusalMessage(status, answer) {
   const storeMessage = answer.json?.error?.message;
-  const explanation = typeof storeMessage === 'string' ? storeMessage : answer.text;
+  if (typeof storeMessage !== 'string') {
+    return answer.text;
+  }
+  // A detail that only repeats the message adds nothing.
+  const detailLines = errorDetailLines(answer.json.error.details).filter(line => line !== storeMessage);
+  const explanation = [storeMessage, ...detailLines.map(line => `  ${line}`)].join('\n');
   if (status === 403) {
     return `${explanation}\n${PERMISSION_DENIED_ADVICE}`;
   }
@@ -280,11 +320,16 @@ async function uploadZip(settings, addresses, accessToken) {
 
 async function submitForReview(settings, addresses, accessToken) {
   console.log(`Submitting for review (${settings.publishType})…`);
-  const answer = await callStore('submit it for review', addresses.publish, accessToken, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ publishType: settings.publishType })
-  });
+  let answer;
+  try {
+    answer = await callStore('submit it for review', addresses.publish, accessToken, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ publishType: settings.publishType })
+    });
+  } catch (error) {
+    throw new Error(`${error.message}\n${SUBMISSION_ADVICE}`);
+  }
   console.log(`Submitted. The store says: ${answer.state ?? 'no state given'}.`);
   const warnings = answer.warningInfo?.warnings ?? [];
   for (const warning of warnings) {

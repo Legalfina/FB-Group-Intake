@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { destinationFor } from '../../src/destinations';
 import { SERVICES } from '../../src/destinations/services';
+import { PRESET_BRANDS } from '../../src/options/brands';
 import { DESTINATION_OPTIONS, OPTION_GROUPS, optionsMatching } from '../../src/options/destination-options';
 
 describe('the destination picker', () => {
@@ -13,6 +14,19 @@ describe('the destination picker', () => {
       expect(keys).toContain(`service:${id}`);
     }
     expect(DESTINATION_OPTIONS.every(option => OPTION_GROUPS.includes(option.group))).toBe(true);
+  });
+
+  it('offers every automation tool a web address can be set up for', () => {
+    const keys = DESTINATION_OPTIONS.map(option => option.key);
+    for (const preset of Object.keys(PRESET_BRANDS)) {
+      expect(keys).toContain(`web:${preset}`);
+    }
+  });
+
+  it("sets Task Plumber up like Make: a webhook address that gets each person's columns as JSON", () => {
+    const [taskPlumber] = optionsMatching('plumber');
+    const setup = taskPlumber?.make();
+    expect(setup).toMatchObject({ kind: 'webAddress', preset: 'taskplumber', label: 'Task Plumber', method: 'POST', format: 'json' });
   });
 
   it('makes a fresh setup of a kind the extension can save to, every time', () => {

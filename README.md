@@ -15,7 +15,7 @@ This extension saves them first, then approves the person, to any of these (or s
 | Spreadsheets | **Google Sheets**, **Airtable** | Nothing (a small script in your sheet) / your own token | Not added again; rows never overwritten |
 | Email marketing | **Mailchimp**, **MailerLite**, **Brevo**, **Kit**, **ActiveCampaign**, **GetResponse** | Your own API key | Never changed; at most added to the list you chose |
 | CRMs | **HubSpot**, **HighLevel** | Your own token | Never changed; HighLevel adds your tags |
-| Automation | **Zapier**, **Make**, **n8n**, **Pabbly Connect**, **any web address** | Nothing (the webhook address) | Up to the receiving side |
+| Automation | **Zapier**, **Make**, **Task Plumber**, **n8n**, **Pabbly Connect**, **any web address** | Nothing (the webhook address) | Up to the receiving side |
 | Team chat | **Slack**, **Discord**, **Google Chat**, **Microsoft Teams** | Nothing (the channel's webhook) | A message per person saved |
 
 API keys are made in your own account, kept in your browser only, and sent only to that tool. Nothing of ours is

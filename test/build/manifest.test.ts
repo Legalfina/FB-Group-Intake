@@ -14,6 +14,15 @@ describe('the manifest a copy ships', () => {
     expect(manifest.key).toBeUndefined();
   });
 
+  it('asks for the identity permission only when it has a Google client (the store rejects an unused permission)', () => {
+    const withoutClient = manifestFor(TEMPLATE, copySettings({ googleClientId: '' }, undefined, {}));
+    expect(withoutClient.permissions).not.toContain('identity');
+    expect(withoutClient.permissions).toContain('storage');
+
+    const withClient = manifestFor(TEMPLATE, copySettings({ googleClientId: 'abc.apps.googleusercontent.com' }, undefined, {}));
+    expect(withClient.permissions).toContain('identity');
+  });
+
   it("names the copy's Google client, keeping the template's scopes", () => {
     const manifest = manifestFor(TEMPLATE, copySettings({ googleClientId: ' abc.apps.googleusercontent.com ' }, undefined, {}));
     expect(manifest.oauth2.client_id).toBe('abc.apps.googleusercontent.com');

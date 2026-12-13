@@ -8,47 +8,47 @@ Everything to paste into the Chrome Web Store developer dashboard. The zip to up
 
 **Summary** (132 characters at most):
 
-> Save Facebook group join answers to Google Sheets, Mailchimp, HubSpot, Slack and more, then approve. Free and open source.
+> Save the answers people give when they ask to join your Facebook group to a sheet, email list or CRM, then approve them. Free.
 
 **Category:** Workflow & Planning (under Productivity)
 
 **Language:** English
 
-**Description:**
+**Description:** no lists of other companies' product names here or in the summary: the store rejected 1.3.0's
+("Keyword Spam": a line naming six email tools). Say what kind of tool; the names live on the project page.
 
 ```
 When people ask to join your Facebook group, they answer your membership questions: their email address, what they need, where they live. FB Group Intake saves those answers for you, then approves the person.
 
 Made for group admins and moderators who are tired of copying answers into a spreadsheet by hand.
 
-WHERE THE ANSWERS GO
-• Spreadsheets: Google Sheets, Airtable
-• Email marketing: Mailchimp, MailerLite, Brevo, Kit, ActiveCampaign, GetResponse
-• CRMs: HubSpot, HighLevel
-• Automation: Zapier, Make, n8n, Pabbly Connect, or any web address
-• Team chat: a message in Slack, Discord, Google Chat or Microsoft Teams
-• Or several at once. API keys are your own, kept in your browser.
+Where the answers can go
+• A Google Sheet or another spreadsheet
+• Your email marketing tool or CRM, with your own API key
+• An automation service, through a webhook
+• A message in your team's chat channel
+• Any web address you choose, or several of these at once
 
-HOW IT WORKS
+How it works
 1. Open your group's Member requests page. Your questions show up in the settings by themselves.
 2. Choose what to save and where, and press Test.
 3. Press "Save & approve" on one person, or "Save & approve all".
 
-WHAT IT PROMISES
+What it promises
 • Saved first, approved second. A person is approved only if every destination took them. If one fails, approving stops and the page says why.
 • No duplicates. Pick the column that tells people apart (usually the email address) and nobody is saved twice.
-• Never overwrites. Rows already in your sheet stay as they are, and someone your email tool or CRM already has is never changed.
+• Never overwrites. Rows already in your sheet stay as they are, and contacts your email tool or CRM already has are never changed.
 • Send again: a failed save can be retried from History, to just the destinations that didn't take the person.
 • Approve by itself, on conditions you set, such as "Email is filled in". Optional.
 • A practice run that saves without approving, so you can try your setup on real requests.
 
-PRIVATE BY DESIGN
+Private by design
 • Your setup and history stay in your browser. No account.
 • Answers go only to the places you chose.
 • No ads, no analytics, no tracking.
 
-FREE AND OPEN SOURCE
-There is no paid plan. The code is public under the MIT license, so anyone can check what it does or add an integration:
+Free and open source
+There is no paid plan. The code is public under the MIT license, so anyone can check what it does or add an integration. The tools it works with are listed on the project page:
 https://github.com/Legalfina/FB-Group-Intake
 
 Made by Legalfina. Not affiliated with or endorsed by Meta. Facebook is a trademark of Meta Platforms, Inc.
@@ -81,7 +81,7 @@ The screenshots show made-up people only.
 | --- | --- |
 | Host permission `https://*.facebook.com/*` | The extension reads member requests on the user's group's Member requests page and presses Approve there. It acts on that page only. |
 | `storage` | Keeps the user's setup (groups, columns, destinations, rules) and the history of saved people in the browser. |
-| `identity` | Only for the optional "Sign in with Google" (Chrome's own sign-in for extensions), which lets the extension write to a Google Sheet it made in the user's Drive. Scopes: `drive.file` (only files it made) and `userinfo.email` (to show who is signed in). |
+| `identity` (only in a package built with a Google client; without one the build leaves it out) | Only for the optional "Sign in with Google" (Chrome's own sign-in for extensions), which lets the extension write to a Google Sheet it made in the user's Drive. Scopes: `drive.file` (only files it made) and `userinfo.email` (to show who is signed in). |
 | Optional host permissions `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*` | Nothing is granted at install. When the user adds a destination (their Google Apps Script, their CRM's webhook, a server on their own computer), the extension asks for that one site, at that moment, so it can send the row there. |
 
 **Remote code:** No. All code is in the package. Nothing is minified.
@@ -89,25 +89,30 @@ The screenshots show made-up people only.
 **Data usage** (tick these, and nothing else):
 
 - Personally identifiable information: yes (names and email addresses of people asking to join the user's group, read from the page and sent to the user's own destinations)
+- Authentication information: yes (the API keys and webhook addresses the user enters for their own tools, kept in the browser and sent only to the tool each belongs to)
 - Website content: yes (the member requests the user sees)
 
 Certify all three statements: the data is not sold, is not used for purposes unrelated to the single purpose, and is not used for creditworthiness or lending.
 
 **Privacy policy URL:** https://github.com/Legalfina/FB-Group-Intake/blob/main/PRIVACY.md
 
-## After the first upload: switch on Sign in with Google
+## Published, and releasing an update
 
-The package built from the repository has no Google client, so the first upload offers "Your own sheet" only.
+Live since 1.3.1: https://chromewebstore.google.com/detail/fb-group-intake/olcbjhbjkllgjpeiblicogkgphjdoank
+(item id `olcbjhbjkllgjpeiblicogkgphjdoank`, the extension's for good). 1.3.0 was rejected for "Keyword Spam" (see
+the description note above).
 
-1. The store gives the extension its id and public key (Package tab → View public key).
-2. In Legalfina's Google Cloud project, make a client of type **Chrome Extension** for that id, with the Sheets API
-   enabled and the scopes `drive.file` + `userinfo.email` on the consent screen ([docs/forking.md](../docs/forking.md)
-   step 2).
-3. On the machine that builds the store package, create the git-ignored `extension.config.local.json` with
-   `googleClientId` and `manifestKey`, bump the version, `npm run zip`, and upload the new package.
-4. Put the listing's address in Legalfina's `CHROME_WEB_STORE_URL`
-   (`AngularApp/app/modules/tools/facebook-group-intake/group-intake-page.ts`): the tool page's button then reads
-   "Add to Chrome".
+Sign in with Google uses a **Chrome Extension** client in its own Google Cloud project, "FB Group Intake", made for
+that item id (Sheets API on, scopes `drive.file` + `userinfo.email`, no logo so Google never reviews it). Its id is in
+the git-ignored `extension.config.local.json` on the machine that builds the store package, never in the repository.
+
+To release an update:
+
+1. Bump `version` in `src/manifest.json`, `package.json` and `package-lock.json`.
+2. On that machine, `npm run check`, then `npm run zip`, and upload the zip on the dashboard's Package tab.
+3. For the GitHub release, build the same version **without** the local file (move it aside, `npm run zip`, put it
+   back): a copy loaded unpacked has another id, so Google would refuse the store's client; without one it offers
+   "Your own sheet" instead.
 
 ## A note on the name and icon
 

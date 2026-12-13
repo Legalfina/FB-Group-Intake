@@ -2,7 +2,9 @@
 
 A free, open source Chrome extension by [Legalfina](https://www.legalfina.com).
 
-**[See it on Legalfina: what it does, how to install it, and where to suggest an integration →](https://www.legalfina.com/en/tools/facebook-group-intake)**
+**[Add it to Chrome from the Chrome Web Store →](https://chromewebstore.google.com/detail/fb-group-intake/olcbjhbjkllgjpeiblicogkgphjdoank)**
+
+**[See it on Legalfina: what it does, how it works, and where to suggest an integration →](https://www.legalfina.com/en/tools/facebook-group-intake)**
 
 When people ask to join your Facebook group, they answer your membership questions: their email address, what
 they need, where they live. Copying those answers out by hand, one request at a time, does not last.
@@ -27,8 +29,8 @@ It is not affiliated with or endorsed by Meta. Facebook is a trademark of Meta P
 
 ## Using it
 
-1. Install it from the Chrome Web Store (link on the [tool's page](https://www.legalfina.com/en/tools/facebook-group-intake)),
-   or load it yourself (see "Install it without the store" below).
+1. Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/fb-group-intake/olcbjhbjkllgjpeiblicogkgphjdoank), or load it yourself (see "Install it without the store"
+   below).
 2. Open your group's **Member requests** page on Facebook. The group shows up in the extension's settings with its
    questions already listed.
 3. In the settings, choose what to save and where, and press **Test** on each destination.
@@ -75,6 +77,9 @@ It takes about two minutes and no coding.
 
 Keep that folder where it is: the browser loads the extension from it. To update, download the new zip, replace the
 folder's files and press the reload arrow on the extension's card.
+
+A copy loaded this way has no **Sign in with Google**: Google's sign-in is tied to the store's copy. For Google Sheets
+it offers "Your own sheet" instead, which works in any browser.
 
 ## Forking it, or running your own copy
 

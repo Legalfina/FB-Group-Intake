@@ -65,6 +65,9 @@ export async function googleToken(interactive = false): Promise<string | null> {
  * out of Chrome's cache, and a fresh one asked for without showing anything.
  */
 export async function renewedGoogleToken(staleToken: string): Promise<string | null> {
+  if (signInAvailability() !== 'ready') {
+    return null;
+  }
   await chrome.identity.removeCachedAuthToken({ token: staleToken }).catch(() => undefined);
   return googleToken(false);
 }
@@ -111,6 +114,10 @@ async function emailFor(token: string): Promise<string | null> {
 
 /** Forgets the sign-in in Chrome and withdraws the extension's permission at Google, so nothing lingers. */
 export async function signOutOfGoogle(): Promise<void> {
+  // A copy built without a Google client has no `identity` permission, so `chrome.identity` isn't there at all.
+  if (signInAvailability() !== 'ready') {
+    return;
+  }
   const token = await googleToken(false);
   if (token) {
     await fetch(`${SIGN_OUT_AT_GOOGLE}?token=${encodeURIComponent(token)}`, { method: 'POST' }).catch(() => undefined);

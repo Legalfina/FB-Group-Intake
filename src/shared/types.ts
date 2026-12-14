@@ -203,6 +203,11 @@ export interface GroupSetup {
   /** The group's part of the address: its number or its short name. */
   groupKey: string;
   groupName: string;
+  /**
+   * The group's own picture as a small data: address, copied from its member requests page (src/facebook/group-picture.ts).
+   * Missing until that page is opened; the options page shows the name's first letter until then.
+   */
+  picture?: string;
   /** Off = the extension leaves this group's page alone. */
   isOn: boolean;
   columns: Column[];

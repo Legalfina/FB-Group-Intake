@@ -118,7 +118,10 @@ export function PlacePage(props: { group: GroupSetup; settings: Settings; histor
     }
   };
 
-  const isFinished = health.state !== 'unfinished';
+  // Test is always shown, so the overview's "Test it" step has a button to point at. Until the setup is filled in
+  // there is nothing to test: the button is switched off, and pointing at it says what is missing.
+  const missing = destination.whatIsMissing(setup);
+  const canTest = missing == null;
   return (
     <div class={setup.isOn ? 'page' : 'page is-place-off'}>
       <PageHeader
@@ -133,7 +136,15 @@ export function PlacePage(props: { group: GroupSetup; settings: Settings; histor
         actions={
           <>
             <Switch isOn={setup.isOn} label={setup.isOn ? 'On' : 'Off'} onChange={isOn => change(stored => (stored.isOn = isOn))} />
-            {isFinished ? <BusyButton label="Test" busyLabel="Testing…" look="primary" icon={PlugZap} onClick={test} /> : null}
+            <BusyButton
+              label="Test"
+              busyLabel="Testing…"
+              look="primary"
+              icon={PlugZap}
+              isUnavailable={!canTest}
+              title={canTest ? undefined : `Finish the setup first. ${missing}`}
+              onClick={test}
+            />
             <button type="button" class="icon-button is-danger" title="Remove this place" aria-label={`Remove ${name}`} onClick={remove}>
               <Trash size={17} strokeWidth={2} />
             </button>

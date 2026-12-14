@@ -19,11 +19,12 @@ import {
 import type { GroupSetup, HistoryEntry } from '../shared/types';
 import { BrandMark } from './brand-mark';
 import { brandOf } from './brands';
-import { Card, Pill, Switch, TextBox } from './controls';
+import { Card, Pill, Switch, TitleBox } from './controls';
 import { groupStateOf, healthOf, timeAgo, type GroupState } from './destination-health';
 import { IconTile } from './icons';
 import { memberRequestsAddress } from './links';
 import { addressOf, groupAddress } from './navigation';
+import { nextStepsFor, type NextStep } from './next-steps';
 import { GroupAvatar } from './sidebar';
 import { changeGroup, removeGroup } from './use-settings';
 
@@ -49,9 +50,9 @@ function approvingSummary(group: GroupSetup): { icon: typeof Zap; title: string;
   if (group.automation.approvesByItself) {
     const conditionCount = group.automation.approveWhenAll.length;
     const words = conditionCount === 0 ? 'Everyone who can be saved' : `When ${conditionCount} ${conditionCount === 1 ? 'rule passes' : 'rules pass'}`;
-    return { icon: Zap, title: 'By itself', words };
+    return { icon: Zap, title: 'Approves by itself', words };
   }
-  return { icon: Hand, title: 'When you press it', words: 'Save & approve on Facebook' };
+  return { icon: Hand, title: 'You approve', words: 'Press Save & approve on Facebook' };
 }
 
 /** The three steps a person goes through, as three linked tiles. */
@@ -112,50 +113,6 @@ function Flow({ group, history }: { group: GroupSetup; history: HistoryEntry[] }
       </a>
     </div>
   );
-}
-
-interface NextStep {
-  isDone: boolean;
-  title: string;
-  hint: string;
-  href: string;
-  opensFacebook?: boolean;
-}
-
-function nextStepsFor(group: GroupSetup, history: HistoryEntry[]): NextStep[] {
-  const hasQuestions = group.columns.some(column => column.source.kind === 'answer');
-  const placesInUse = group.destinations.filter(destination => destination.isOn);
-  const firstPlaceNotWorking = placesInUse.find(destination => healthOf(destination, history).state !== 'working');
-  const hasSavedSomeone = history.some(entry => entry.groupKey === group.groupKey);
-
-  return [
-    {
-      isDone: hasQuestions,
-      title: 'Find your questions',
-      hint: 'Open member requests with someone waiting: their questions show up here.',
-      href: memberRequestsAddress(group.groupKey),
-      opensFacebook: true
-    },
-    {
-      isDone: placesInUse.length > 0,
-      title: 'Add a place to save',
-      hint: 'A Google Sheet, an email list, a CRM, a chat…',
-      href: groupAddress(group.groupKey, { kind: 'addPlace' })
-    },
-    {
-      isDone: placesInUse.length > 0 && firstPlaceNotWorking == null,
-      title: 'Test it',
-      hint: 'Press Test on each place, before anyone is approved.',
-      href: firstPlaceNotWorking ? groupAddress(group.groupKey, { kind: 'place', destinationId: firstPlaceNotWorking.id }) : groupAddress(group.groupKey, { kind: 'addPlace' })
-    },
-    {
-      isDone: hasSavedSomeone,
-      title: 'Save & approve on Facebook',
-      hint: 'One person, or everyone at once from the banner.',
-      href: memberRequestsAddress(group.groupKey),
-      opensFacebook: true
-    }
-  ];
 }
 
 function NextSteps({ steps }: { steps: NextStep[] }): JSX.Element {
@@ -235,11 +192,9 @@ export function OverviewPage({ group, history }: { group: GroupSetup; history: H
           <GroupAvatar group={group} size={48} />
         </div>
         <div class="page-title">
-          <div class="title-line">
-            <TextBox value={group.groupName} label="Group name" className="title-box" onChange={rename} />
-            <Pill tone={pill.tone}>{pill.words}</Pill>
-          </div>
+          <TitleBox value={group.groupName} label="Group name" onChange={rename} />
           <p class="lead">{STATE_LEADS[state]}</p>
+          <Pill tone={pill.tone}>{pill.words}</Pill>
         </div>
         <div class="page-actions">
           <Switch isOn={group.isOn} label="On" onChange={isOn => void changeGroup(group.groupKey, stored => (stored.isOn = isOn))} />

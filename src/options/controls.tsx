@@ -46,9 +46,30 @@ export function Field(props: { label: string; hint?: ComponentChildren; children
 }
 
 /**
+ * What a box holds while the owner types, saved once when they leave it. `onChange` may answer false to refuse the
+ * value: the box then shows the stored value again.
+ */
+function useDraft(value: string, onChange: (value: string) => void | boolean): { draft: string; setDraft(draft: string): void; save(): void } {
+  const [draft, setDraft] = useState(value);
+
+  // When storage changes underneath (another tab, the page script), show the stored value.
+  useEffect(() => setDraft(value), [value]);
+
+  const save = (): void => {
+    if (draft === value) {
+      return;
+    }
+    const wasRefused = onChange(draft) === false;
+    if (wasRefused) {
+      setDraft(value);
+    }
+  };
+  return { draft, setDraft, save };
+}
+
+/**
  * A text box that saves when the owner leaves it (or presses Enter), not on every key: storage is written once per
- * edit, and a half-typed address is never tested. `onChange` may answer false to refuse the value: the box then shows
- * the stored value again.
+ * edit, and a half-typed address is never tested.
  */
 export function TextBox(props: {
   value: string;
@@ -59,20 +80,7 @@ export function TextBox(props: {
   className?: string;
   onChange(value: string): void | boolean;
 }): JSX.Element {
-  const [draft, setDraft] = useState(props.value);
-
-  // When storage changes underneath (another tab, the page script), show the stored value.
-  useEffect(() => setDraft(props.value), [props.value]);
-
-  const save = (): void => {
-    if (draft === props.value) {
-      return;
-    }
-    const wasRefused = props.onChange(draft) === false;
-    if (wasRefused) {
-      setDraft(props.value);
-    }
-  };
+  const { draft, setDraft, save } = useDraft(props.value, props.onChange);
 
   const classes = ['text-box', props.isWide ? 'is-wide' : '', props.className ?? ''].filter(Boolean).join(' ');
   return (
@@ -87,6 +95,32 @@ export function TextBox(props: {
       onBlur={save}
       onKeyDown={event => {
         if (event.key === 'Enter') {
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
+/**
+ * A page's title that can be renamed in place: it reads as a heading until pointed at. A long name wraps onto a
+ * second line instead of being cut off, so it is a one-line text area, not a text box. Enter saves it.
+ */
+export function TitleBox(props: { value: string; label: string; onChange(value: string): void | boolean }): JSX.Element {
+  const { draft, setDraft, save } = useDraft(props.value, props.onChange);
+  return (
+    <textarea
+      class="text-box title-box"
+      rows={1}
+      value={draft}
+      aria-label={props.label}
+      spellcheck={false}
+      // A name is one line: a line break pasted into it becomes a space.
+      onInput={event => setDraft(event.currentTarget.value.replace(/\s*\n\s*/g, ' '))}
+      onBlur={save}
+      onKeyDown={event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
           event.currentTarget.blur();
         }
       }}
@@ -208,8 +242,19 @@ export function Pill(props: { tone: PillTone; children: ComponentChildren }): JS
   return <span class={`pill is-${props.tone}`}>{props.children}</span>;
 }
 
-/** A button that shows a spinner and switches itself off while its work is under way. */
-export function BusyButton(props: { label: string; busyLabel: string; look?: 'primary' | 'quiet'; icon?: LucideIcon; onClick(): Promise<void> }): JSX.Element {
+/**
+ * A button that shows a spinner and switches itself off while its work is under way. One that can't be used yet
+ * (`isUnavailable`) is still shown, switched off, and its `title` says why.
+ */
+export function BusyButton(props: {
+  label: string;
+  busyLabel: string;
+  look?: 'primary' | 'quiet';
+  icon?: LucideIcon;
+  isUnavailable?: boolean;
+  title?: string;
+  onClick(): Promise<void>;
+}): JSX.Element {
   const [isBusy, setIsBusy] = useState(false);
 
   const run = async (): Promise<void> => {
@@ -223,7 +268,7 @@ export function BusyButton(props: { label: string; busyLabel: string; look?: 'pr
 
   const Icon = props.icon;
   return (
-    <button type="button" class={`button is-${props.look ?? 'quiet'}`} disabled={isBusy} onClick={() => void run()}>
+    <button type="button" class={`button is-${props.look ?? 'quiet'}`} disabled={isBusy || props.isUnavailable} title={props.title} onClick={() => void run()}>
       {isBusy ? <span class="spinner" aria-hidden="true" /> : Icon ? <Icon size={16} strokeWidth={2.25} aria-hidden="true" /> : null}
       {isBusy ? props.busyLabel : props.label}
     </button>

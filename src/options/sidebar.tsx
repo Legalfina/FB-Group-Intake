@@ -25,8 +25,13 @@ const GROUP_STATE_DOTS: Record<GroupState, string> = {
   ready: 'is-ready'
 };
 
-/** A group's picture: the first letter of its name on a tile. */
+/** A group's picture: its own picture from Facebook once the page script has copied it, until then the first letter of its name. */
 export function GroupAvatar({ group, size = 36 }: { group: GroupSetup; size?: number }): JSX.Element {
+  const hasPicture = group.picture?.startsWith('data:image/') ?? false;
+  if (hasPicture) {
+    return <img class="group-avatar is-picture" src={group.picture} width={size} height={size} alt="" />;
+  }
+
   const firstLetter = Array.from(group.groupName.trim())[0]?.toUpperCase() ?? '?';
   return (
     <span class="group-avatar" style={{ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.45)}px` }} aria-hidden="true">

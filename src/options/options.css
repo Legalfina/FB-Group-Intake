@@ -267,6 +267,10 @@ svg {
   line-height: 1;
 }
 
+.group-avatar.is-picture {
+  object-fit: cover;
+}
+
 .nav-heading {
   display: flex;
   align-items: center;
@@ -479,23 +483,20 @@ svg {
   overflow-wrap: anywhere;
 }
 
-.title-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-width: 0;
-}
-
-/* The group's name: a heading that turns into a box when pointed at. */
+/* The group's name: a heading that turns into a box when pointed at. A long name wraps onto a second line. */
 .text-box.title-box {
-  flex: 0 1 auto;
+  align-self: flex-start;
   min-width: 120px;
-  max-width: 100%;
-  /* As wide as the name (Chrome 123+); older versions show the browser's usual box width. */
+  max-width: calc(100% + 9px);
+  /* As wide and as tall as the name (Chrome 123+); older versions show the browser's usual box. */
   field-sizing: content;
-  font-size: 22px;
+  resize: none;
+  overflow: hidden;
+  /* Other text areas hold code and are monospaced; a name is not. */
+  font-family: inherit;
+  font-size: 19px;
   font-weight: 750;
+  line-height: 1.3;
   letter-spacing: -0.01em;
   margin-left: -9px;
   padding: 1px 8px;
@@ -528,6 +529,12 @@ svg {
 
 .lead {
   color: var(--muted);
+}
+
+/* The group's state, under the line that explains it. */
+.page-title > .pill {
+  align-self: flex-start;
+  margin-top: 4px;
 }
 
 .lead:has(.health-line) {

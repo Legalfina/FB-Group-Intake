@@ -1,6 +1,7 @@
 // Runs on one group's member requests page: keeps track of the requests on it, saves and approves people when
 // asked (one card's button, the banner's "Save & approve all", or by itself), and stops at the first failure.
 import { findActionButtons } from '../facebook/action-buttons';
+import { downloadPicture, groupPictureAddress } from '../facebook/group-picture';
 import { facebookIsDark, groupNameFromTitle } from '../facebook/page-info';
 import { pressAndConfirm, wait } from '../facebook/press-button';
 import { readMemberRequest } from '../facebook/read-request';
@@ -44,6 +45,9 @@ export class RequestsPage {
    * so a person its rules left pending is not looked at again every second.
    */
   private readonly handledThisVisit = new Set<string>();
+
+  /** The address of the group's picture this visit already copied (or tried to), so it is downloaded once, not on every look. */
+  private pictureAddressCopied: string | null = null;
 
   private stopWatching: (() => void)[] = [];
   private stopAsked = false;
@@ -130,7 +134,31 @@ export class RequestsPage {
     const cards = this.cardsOnPage();
     this.store.update({ requestsOnPage: cards.length, isDark: facebookIsDark(document) });
     void this.rememberNewQuestions(cards.map(({ request }) => request));
+    void this.rememberGroupPicture();
     this.startByItselfIfAsked(cards);
+  }
+
+  /** Keeps a copy of the group's picture (top left of the page), so the options page shows it beside the group's name. */
+  private async rememberGroupPicture(): Promise<void> {
+    const group = this.store.get().group;
+    const address = groupPictureAddress(document, this.groupKey);
+    const isAlreadyCopied = address === this.pictureAddressCopied;
+    if (!group || !address || isAlreadyCopied) {
+      return;
+    }
+    this.pictureAddressCopied = address;
+
+    const picture = await downloadPicture(address);
+    const isUnchanged = picture === group.picture;
+    if (!picture || isUnchanged) {
+      return;
+    }
+    await changeSettings(settings => {
+      const storedGroup = findGroup(settings, this.groupKey);
+      if (storedGroup) {
+        storedGroup.picture = picture;
+      }
+    });
   }
 
   /** A question the group asks that has no column yet gets one, so it shows up on the options page ready to use. */
